@@ -1,2 +1,64 @@
 # Ne
-Neos
+
+**v0.1 · Los primeros habitantes**
+
+Ne es un juego de construcción y simulación para navegadores de escritorio. Tú eliges dónde levantar la primera cabaña. El fundador busca madera y piedra, las transporta y construye. Cuando hay alojamiento y comida, una segunda persona llega caminando. Puedes observar la actividad del asentamiento, organizar el trabajo y explorar el mundo sin un objetivo final obligatorio.
+
+## Desarrollo
+
+Usa Node.js 24 y npm. Desde la raíz del repositorio ejecuta lo siguiente.
+
+```sh
+npm ci
+npm run dev
+```
+
+Abre la dirección de Vite en un navegador de escritorio. El juego funciona sin claves, servidor de aplicaciones ni servicios remotos. En Codex Cloud, usa el checkout existente en `/workspace/Ne`. Si el directorio de caché predeterminado de npm no admite escritura, ejecuta `export npm_config_cache=/workspace/.npm-cache` antes de instalar.
+
+| Comando | Resultado |
+| --- | --- |
+| `npm run check` | Formato, organización de importaciones y análisis con Biome |
+| `npm run typecheck` | TypeScript en modo estricto |
+| `npm test` | Pruebas de simulación y persistencia |
+| `npm run build` | Tipos y compilación estática en `dist/` |
+| `npm run preview` | Prueba local de la compilación |
+| `npm run portable` | Compilación y copia autónoma en `dist/Ne.html` |
+
+GitHub Actions ejecuta instalación reproducible, análisis, pruebas y compilación en cada push y pull request.
+
+## Primera partida
+
+1. Elige **Nueva partida**. Puedes conservar la semilla sugerida o escribir otra. Prueba con `Valle` para repetir el escenario de las pruebas.
+2. Pulsa **R** para marcar árboles, rocas o arbustos. Arrastra para seleccionar un área. El fundador también recoge comida y los materiales cercanos que faltan para tus planos. Su mochila admite cinco unidades. La pila junto al claro sirve como depósito inicial.
+3. Pulsa **B** y coloca una cabaña en terreno libre. Selecciona la obra para comprobar las entregas y el avance. Cancelar deja los materiales ya entregados en el terreno. Los habitantes devuelven al depósito lo que llevaban de camino.
+4. Con una cabaña y al menos dos alimentos almacenados puede llegar otro habitante. Una parcela permite sembrar y cosechar de forma recurrente. El almacén pasa a recibir las nuevas entregas. La hoguera ilumina el entorno.
+5. Con **P** puedes priorizar recolección, construcción o cultivo para cada persona. Si desactivas un oficio para todos, el trabajo correspondiente queda pendiente.
+
+| Control | Acción |
+| --- | --- |
+| WASD, flechas o arrastre | Desplazar la cámara |
+| Rueda, C | Zoom y regreso al centro |
+| Clic en un habitante | Ver su estado y seguirlo |
+| Espacio, 1, 2, 3, 4 | Pausa y velocidades 1×, 2×, 5×, 10× |
+| L | Crónica del asentamiento |
+| Esc o clic derecho | Cancelar herramienta, cerrar panel o abrir el menú |
+
+## Guardado y traslado
+
+**Menú → Partidas** permite guardar, cargar, exportar e importar. Cada minuto de partida abierta se actualiza una copia automática. Al ocultarse la página, la simulación se pausa e intenta guardar. Al volver, reanuda con Espacio. No se simula el tiempo durante el cierre.
+
+IndexedDB pertenece al navegador, perfil y origen. Exporta una copia JSON antes de cambiar de equipo, dirección, perfil o versión de alojamiento. El almacenamiento de archivos abiertos directamente desde disco depende del navegador y puede estar restringido. Para conservar partidas de forma estable, usa siempre el mismo origen web y mantén copias exportadas. [Formato y validación](docs/SAVES.md).
+
+## Despliegue estático
+
+Con autorización del propietario, conecta el repositorio privado desde Vercel o Cloudflare Pages y elige la rama de producción. Selecciona la raíz del repositorio, Node 24, instalación con `npm ci`, compilación con `npm run build` y directorio de salida `dist`. Activa los despliegues automáticos de esa rama y verifica que la nueva versión abre una partida anterior. Mantén el mismo dominio, protocolo y puerto para conservar acceso al almacenamiento local. La privacidad del repositorio no determina la del sitio publicado. Revisa el control de acceso del alojamiento antes de publicarlo.
+
+## Alcance
+
+La v0.1 está limitada a dos habitantes. Hay praderas, arboledas y ríos. La cámara puede explorar ambas orillas, pero los habitantes todavía no cruzan el agua. La búsqueda de rutas es acotada y los encargos inaccesibles se reintentan. Las estaciones marcan el calendario. Familias, envejecimiento, industrias y automatización avanzada quedan en la [hoja de ruta](docs/ROADMAP.md).
+
+- [Documento maestro](docs/GAME_DESIGN.md)
+- [Arquitectura](docs/ARCHITECTURE.md)
+- [Dirección artística](docs/ART_DIRECTION.md) y [criterios de interfaz](docs/UI_GUIDELINES.md)
+- [Historial de cambios](CHANGELOG.md)
+- [Licencias de dependencias y tipografías](public/LICENSES.txt)

@@ -76,3 +76,7 @@ No copiar recursos gráficos de otros videojuegos.
 La estética debe estar presente desde la primera versión, aunque algunos recursos gráficos iniciales sean provisionales.
 
 Separar los recursos gráficos de la lógica del juego para poder mejorar o sustituir los sprites sin modificar la simulación.
+
+## Recursos de la v0.1
+
+Los sprites, pinceles de terreno, personajes y edificios se dibujan mediante código propio en `src/art`. Los iconos son trazados SVG originales. Fraunces se usa para la marca y títulos, Nunito para lectura y controles. Ambas se distribuyen localmente a través de Fontsource bajo SIL OFL 1.1. Los textos de licencia y atribuciones se incluyen en `public/LICENSES.txt`.
