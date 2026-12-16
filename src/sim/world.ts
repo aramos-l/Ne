@@ -25,6 +25,15 @@ export function noise(x: number, y: number, s: number) {
   )
 }
 const start: Record<string, Good> = {
+  "-5,-4": "wood",
+  "-3,-4": "wood",
+  "-4,3": "wood",
+  "2,4": "wood",
+  "3,4": "wood",
+  "-5,0": "wood",
+  "1,-4": "stone",
+  "-2,4": "stone",
+  "-5,3": "stone",
   "-4,-2": "wood",
   "-5,-1": "wood",
   "-5,2": "wood",
@@ -69,7 +78,7 @@ export class World {
     const n = chunkSize,
       cx = Math.floor(x / n),
       cy = Math.floor(y / n),
-      id = cx + "," + cy
+      id = `${cx},${cy}`
     let chunk = this.chunks.get(id)
     if (!chunk) {
       if (this.chunks.size >= 96) this.chunks.delete(this.chunks.keys().next().value as string)

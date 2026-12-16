@@ -1,6 +1,6 @@
 import { tile } from "../art/brush"
 import { type Tool, View } from "../art/view"
-import { decode, download, list, remove, type Slot, save, upload } from "../save"
+import { decode, download, list, remove, type Slot, save, slotId, upload } from "../save"
 import { key, type Pos, round, type State, type Trade } from "../sim/model"
 import { inside } from "../sim/navigation"
 import { fresh, Game, hour, reserve, Timer } from "../sim/settlement"
@@ -50,7 +50,10 @@ export class App {
       const person = this.view.game.s.people.find((p) => p.id === Number(target.dataset.id))
       if (person && target.dataset.trade)
         person.priorities[target.dataset.trade as Trade] = Number(target.value)
-      if (target.id === "zoom") this.initialZoom = Number(target.value)
+      if (target.id === "zoom") {
+        this.initialZoom = Number(target.value)
+        if (!this.view.menu) this.view.target = this.initialZoom
+      }
       if (target.id === "motion") this.motion = target.value === "on"
     })
     file.onchange = async () => {
@@ -117,7 +120,7 @@ export class App {
         for (let x = Math.min(v.drag.x, v.hover.x); x <= Math.max(v.drag.x, v.hover.x); x++)
           for (let y = Math.min(v.drag.y, v.hover.y); y <= Math.max(v.drag.y, v.hover.y); y++)
             if (v.game.designate({ x, y })) n++
-        this.toast(n ? es.marked + " · " + n : es.none)
+        this.toast(n ? `${es.marked} · ${n}` : es.none)
       } else if (!this.moved && e.button === 0) this.click(v.point(e.clientX, e.clientY))
       this.down = undefined
       v.drag = undefined
@@ -130,7 +133,9 @@ export class App {
   private hover(e: PointerEvent) {
     const v = this.view,
       p = v.point(e.clientX, e.clientY)
-    v.hover = v.tool === "gather" ? v.resource(p) : round(p)
+    const next = v.tool === "gather" ? v.resource(p) : round(p)
+    if (v.hover && key(next) === key(v.hover)) return
+    v.hover = next
     v.reason = v.tool && v.tool !== "gather" ? v.game.placement(v.tool, v.hover) : null
   }
   private click(point: Pos) {
@@ -169,7 +174,7 @@ export class App {
       this.close()
       return
     }
-    if (this.modal === "new" && k === "enter") {
+    if (this.modal === "new" && k === "enter" && e.target instanceof HTMLInputElement) {
       void this.action("start")
       return
     }
@@ -220,7 +225,8 @@ export class App {
       }
       if (performance.now() - this.lastSave > 60000) void this.auto()
     }
-    if (this.motion && (v.menu || (!this.modal && v.game.s.speed))) this.time += dt
+    if (v.menu || (!this.modal && v.game.s.speed)) this.time += dt
+    v.motion = this.motion
   }
   private async auto() {
     this.lastSave = performance.now()
@@ -251,7 +257,7 @@ export class App {
     this.timer = new Timer()
     this.view = new View(new Game(s))
     this.view.zoom = this.view.target = this.initialZoom
-    this.autoslot = slot.startsWith("auto-") ? slot : "auto-" + crypto.randomUUID()
+    this.autoslot = slot.startsWith("auto-") ? slot : `auto-${slotId()}`
     this.lastSpeed = s.speed || 1
     root.innerHTML = hud()
     this.render()
@@ -259,6 +265,7 @@ export class App {
   }
   private clear() {
     this.pane = ""
+    this.view.hover = undefined
     this.view.tool = null
     this.view.selected = undefined
     this.view.active = 0
@@ -269,6 +276,7 @@ export class App {
     if (this.modal) {
       this.modal = ""
       el("#veil")?.remove()
+      if (this.view.menu) root.innerHTML = mainMenu(this.entries.length > 0)
     } else if (!this.view.menu) {
       if (this.pane || this.view.tool) this.clear()
       else this.dialog("menu")
@@ -283,6 +291,8 @@ export class App {
     this.lastToast = window.setTimeout(() => target.classList.remove("visible"), 2700)
   }
   private dialog(mode: string) {
+    this.down = undefined
+    this.view.drag = undefined
     this.modal = mode
     this.keys.clear()
     const dialog = el("#veil") ?? document.createElement("div")
@@ -297,7 +307,7 @@ export class App {
       text = slots(this.entries)
       if (!this.view.menu)
         text += btn("manual", es.manual, "save", "primary") + btn("export", es.export, "export")
-    } else if (mode === "guide") text = head(es.guide) + es.help.map((t) => "<p>" + t + "</p>").join("")
+    } else if (mode === "guide") text = head(es.guide) + es.help.map((t) => `<p>${t}</p>`).join("")
     else if (mode === "options")
       text =
         head(es.options) +
@@ -441,7 +451,7 @@ export class App {
       const action = button.dataset.action
       button.classList.toggle(
         "on",
-        action === "speed:" + s.speed ||
+        action === `speed:${s.speed}` ||
           action === this.pane ||
           action === v.tool ||
           (action === "build" && !!v.tool && v.tool !== "gather") ||
@@ -452,7 +462,7 @@ export class App {
       v.tool === "gather"
         ? es.gatherTip
         : v.tool
-          ? es[v.tool] + " · " + es.buildTip
+          ? `${es[v.tool]} · ${es.buildTip}`
           : !s.speed
             ? es.paused
             : ""

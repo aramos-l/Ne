@@ -28,11 +28,11 @@ canvas {
   touch-action: none;
   cursor: grab;
 }
-body:has(.placing) canvas {
-  cursor: crosshair;
-}
 canvas:active {
   cursor: grabbing;
+}
+body:has(.placing) canvas {
+  cursor: crosshair;
 }
 #ui,
 #world,
@@ -77,6 +77,65 @@ button:hover {
 button:active {
   transform: translateY(2px);
 }
+.main button {
+  justify-content: flex-start;
+  padding: 15px 20%;
+  gap: 16px;
+  white-space: nowrap;
+  font-size: clamp(17px, 1.35vw, 22px);
+  border-radius: 18px;
+  box-shadow:
+    0 3px 0 #93754670,
+    0 5px 16px #55512e1a,
+    inset 0 2px #ffffff42;
+}
+.main button:where(:not(.primary)) {
+  background: #fffae8ef;
+}
+.main button:where(:hover) {
+  transform: translateY(-2px);
+  box-shadow:
+    0 4px 0 #93754665,
+    0 7px 21px #6051342b;
+}
+.main button:where(:not(.primary):hover) {
+  background: #fffef1;
+}
+.card > button {
+  width: 100%;
+  background: #f3edd6;
+  justify-content: flex-start;
+  margin-top: 7px;
+  padding: 11px 16px;
+}
+.card > button:where(:hover) {
+  background: #e4e6c6;
+}
+.card > button:where(.primary) {
+  background: var(--green);
+  justify-content: center;
+}
+.card > button:where(.primary):where(:hover) {
+  background: #43735a;
+}
+.slot > button:where(:first-child) {
+  text-align: left;
+  overflow-wrap: anywhere;
+  flex: 1;
+  justify-content: start;
+  padding-left: 4px;
+}
+.worker > button {
+  padding-left: 3px;
+  overflow-wrap: anywhere;
+}
+.tools button {
+  flex-direction: column;
+  gap: 3px;
+  font-size: 13px;
+  min-width: 90px;
+  padding: 7px 12px;
+}
 button.on,
 button.primary {
   color: #fff8df;
@@ -86,9 +145,7 @@ button.primary:hover,
 button.on:hover {
   background: #417861;
 }
-button.primary .i {
-  color: inherit;
-}
+
 button.small {
   width: 37px;
   height: 37px;
@@ -165,30 +222,6 @@ h1 svg {
   display: grid;
   gap: 13px;
 }
-.main button {
-  justify-content: flex-start;
-  padding: 15px 20%;
-  gap: 16px;
-  white-space: nowrap;
-  font-size: clamp(17px, 1.35vw, 22px);
-  border-radius: 18px;
-  box-shadow:
-    0 3px 0 #93754670,
-    0 5px 16px #55512e1a,
-    inset 0 2px #ffffff42;
-}
-.main button:not(.primary) {
-  background: #fffae8ef;
-}
-.main button:hover {
-  transform: translateY(-2px);
-  box-shadow:
-    0 4px 0 #93754665,
-    0 7px 21px #6051342b;
-}
-.main button:not(.primary):hover {
-  background: #fffef1;
-}
 .main .i {
   width: 24px;
   height: 24px;
@@ -201,7 +234,7 @@ h1 svg {
 }
 .card,
 .bar,
-#hint:not(:empty),
+#hint,
 #toast {
   background: var(--paper);
   box-shadow: var(--shadow);
@@ -272,34 +305,10 @@ input {
   padding: 11px;
   margin: 8px 0;
 }
-.card > button {
-  width: 100%;
-  background: #f3edd6;
-  justify-content: flex-start;
-  margin-top: 7px;
-  padding: 11px 16px;
-}
-.card > button:hover {
-  background: #e4e6c6;
-}
-.card > button.primary {
-  background: var(--green);
-  justify-content: center;
-}
-.card > button.primary:hover {
-  background: #43735a;
-}
 .slot,
 .event {
   border-bottom: 1px solid var(--line);
   padding-bottom: 7px;
-}
-.slot > button:first-child {
-  text-align: left;
-  overflow-wrap: anywhere;
-  flex: 1;
-  justify-content: start;
-  padding-left: 4px;
 }
 .slots {
   max-height: 42vh;
@@ -365,7 +374,7 @@ input {
 .right {
   gap: 10px;
 }
-.right > button.bar {
+.right > .bar.small {
   width: 47px;
 }
 aside.card {
@@ -377,7 +386,7 @@ aside.card {
   font-size: 15px;
 }
 aside:empty,
-#hint:empty {
+#hint:where(:empty) {
   display: none;
 }
 aside .counts {
@@ -387,10 +396,6 @@ aside .counts {
   border-top: 1px solid var(--line);
   margin: 14px 0 4px;
   padding-top: 5px;
-}
-.worker button {
-  padding-left: 3px;
-  overflow-wrap: anywhere;
 }
 button.plan {
   padding: 14px 8px;
@@ -419,13 +424,6 @@ footer {
 .tools {
   gap: 3px;
   padding: 6px;
-}
-.tools button {
-  flex-direction: column;
-  gap: 3px;
-  font-size: 13px;
-  min-width: 90px;
-  padding: 7px 12px;
 }
 .tools .i {
   width: 25px;

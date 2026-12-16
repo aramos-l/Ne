@@ -95,7 +95,7 @@ export class Ground {
   draw(c: Ctx, x0: number, y0: number, x1: number, y1: number) {
     for (let i = Math.floor(x0 / span); i <= Math.floor(x1 / span); i++)
       for (let j = Math.floor(y0 / span); j <= Math.floor(y1 / span); j++) {
-        const k = i + "," + j
+        const k = `${i},${j}`
         let texture = this.cache.get(k)
         if (!texture) {
           if (this.cache.size >= 64) this.cache.delete(this.cache.keys().next().value as string)

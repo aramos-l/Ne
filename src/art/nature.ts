@@ -51,12 +51,15 @@ function crown(c: Ctx, v: number) {
         const points: number[] = []
         for (let i = -5; i <= 5; i++) {
           const u = i / 5,
-            top = y - 4 * k - 5 * u * u
-          points.push(u * l, top, (u + 0.09) * l, top - 3 - r() * 6)
+            top = y - 4 * k - 8 * Math.abs(u) + r() * 3
+          points.push(u * l, top, (u + 0.12) * l, top - 1 - r() * 3)
         }
         shape(c, p[j === 0 ? k : k + 1], 0, y - 33, ...points)
       }
-      for (let i = 0; i < 8; i++) oval(c, p[4], (r() - 0.5) * l, y - 19 + r() * 5, 2.4, 1, r() * 2)
+      for (let i = 0; i < 17; i++) {
+        const u = (r() - 0.5) * 1.5
+        oval(c, p[i % 3 === 0 ? 4 : 3], u * l, y - 12 - Math.abs(u) * 7 + r() * 3, 2 + r() * 2, 1.1, u)
+      }
     }
   } else {
     oval(c, p[0], 1, -h + 13, w * 0.91, h * 0.43)
@@ -78,7 +81,7 @@ export function tree(c: Ctx, v: number, t: number) {
   shade(c, 37, 11)
   oval(c, "#3860412e", 19, -6, 32, 14, -0.19)
   c.transform(1, 0, Math.sin(t * 1.25 + v) * 0.017, 1, 0, 0)
-  stamp(c, "tree" + v, (a) => crown(a, v))
+  stamp(c, `tree${v}`, (a) => crown(a, v))
 }
 export function stone(c: Ctx, v: number) {
   const r = dice(564 * v + 139)

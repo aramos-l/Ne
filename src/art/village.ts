@@ -102,7 +102,7 @@ export function smoke(c: Ctx, x: number, y: number, t: number) {
     const a = (t * 0.24 + i / 7) % 1
     oval(
       c,
-      "rgba(255,249,220," + 0.34 * (1 - a) + ")",
+      `rgba(255,249,220,${0.34 * (1 - a)})`,
       x + Math.sin(a * 7 + t * 0.7) * 6 + a * 24,
       y - a * 66,
       4 + 10 * a,

@@ -7,16 +7,16 @@ export const trades = ["gather", "build", "farm"] as const
 export const kinds = ["fire", "hut", "store", "field"] as const
 export const plans = {
   fire: { w: 1, h: 1, wood: 3, stone: 2, time: 12 },
-  hut: { w: 2, h: 2, wood: 16, stone: 6, time: 55 },
+  hut: { w: 2, h: 2, wood: 45, stone: 16, time: 135 },
   store: { w: 2, h: 2, wood: 10, stone: 4, time: 36 },
   field: { w: 3, h: 2, wood: 4, stone: 0, time: 14 },
 }
 export const harvest = {
-  wood: { time: 16, amount: 5 },
-  stone: { time: 14, amount: 4 },
+  wood: { time: 44, amount: 5 },
+  stone: { time: 36, amount: 4 },
   food: { time: 7, amount: 5 },
 }
-export const growth = 100
+export const growth = 165
 export const capacity = 5
 export const priority = { gather: 2, build: 2, farm: 2 }
 export const empty = () => ({ wood: 0, stone: 0, food: 0 })

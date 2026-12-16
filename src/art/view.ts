@@ -20,6 +20,8 @@ export class View {
   active = 0
   tool: Tool = null
   reason: string | null = null
+  motion = true
+  private positions = new Map<number, Pos>()
   ground: Ground
   constructor(
     public game: Game,
@@ -39,6 +41,13 @@ export class View {
     this.y = p.y
   }
   update(dt: number) {
+    for (const p of this.game.s.people) {
+      const last = this.positions.get(p.id) ?? { x: p.x, y: p.y }
+      const fraction = this.game.s.speed ? 1 - Math.exp(-dt * 20) : 1
+      last.x += (p.x - last.x) * fraction
+      last.y += (p.y - last.y) * fraction
+      this.positions.set(p.id, last)
+    }
     this.zoom += (this.target - this.zoom) * (1 - Math.exp(-dt * 12))
     const a = this.game.s.people.find((p) => p.id === this.follow)
     if (a) {
@@ -58,7 +67,8 @@ export class View {
     }
     return cell
   }
-  draw(c: Ctx, width: number, height: number, t: number) {
+  draw(c: Ctx, width: number, height: number, animation: number) {
+    const t = this.motion ? animation : 0
     const g = this.game,
       world = g.world,
       s = g.s
@@ -101,7 +111,7 @@ export class View {
     function add(x: number, y: number, paint: () => void) {
       rows.push({ x, y, paint })
     }
-    const markers = new Set(s.orders.map(key))
+    const markers = new Map(s.orders.map((o) => [key(o), o.id]))
     for (let y = y0; y <= y1; y++)
       for (let x = x0; x <= x1; x++) {
         const cell = world.cell(x, y),
@@ -112,7 +122,7 @@ export class View {
           const k = Math.sin(t * 1.1 + v)
           oval(
             c,
-            "rgba(244,255,235," + (0.34 + k * 0.27) + ")",
+            `rgba(244,255,235,${0.34 + k * 0.27})`,
             px + Math.sin(v) * 18 + k * 6,
             py + Math.cos(v) * 21,
             6 + k * 4,
@@ -139,7 +149,7 @@ export class View {
           if (s.cleared[key(cell)] === "wood") add(px, py, () => stump(c))
           continue
         }
-        const chosen = markers.has(key(cell))
+        const chosen = markers.get(key(cell))
         add(px + Math.sin(v) * 6, py + 8 + Math.cos(v) * 5, () => {
           if (item === "wood") {
             if (!this.menu && s.people.some((a) => Math.abs(a.x - x) < 0.8 && a.y < y && a.y > y - 2))
@@ -147,6 +157,14 @@ export class View {
             tree(c, v, t)
           } else stamp(c, item + v, (q) => (item === "stone" ? stone(q, v) : bush(q, v)))
           if (chosen) {
+            const job = s.people.find((p) => p.job?.action === "collect" && p.job.target === chosen)?.job
+            if (job && !job.route.length) {
+              c.strokeStyle = "#ffe080"
+              c.lineWidth = 3
+              c.beginPath()
+              c.arc(0, 0, 12, -Math.PI / 2, (tau * job.progress) / job.duration - Math.PI / 2)
+              c.stroke()
+            }
             oval(c, "#325745", 0, 0, 10, 10)
             line(c, "#fff2bd", 2, -4, -1, -1, 3, 5, -4)
           }
@@ -161,7 +179,7 @@ export class View {
       })
       add(213, 125, () => {
         c.scale(0.87, 0.86)
-        building(c, { kind: "field", finished: true, crop: "grow", growth: 85 } as Site, t, dark)
+        building(c, { kind: "field", finished: true, crop: "grow", growth: 145 } as Site, t, dark)
       })
       add(20, 99, () => {
         c.scale(1.28, 1.28)
@@ -177,6 +195,7 @@ export class View {
         if (!s.sites.some((b) => b.x === store.x && b.y === store.y))
           add(store.x * tile, store.y * tile + 8, () => pile(c))
       for (const site of s.sites) {
+        if (site.x < x0 - 3 || site.y < y0 - 2 || site.x > x1 || site.y > y1) continue
         const size = plans[site.kind]
         const x = (site.x + (size.w - 1) / 2) * tile,
           y = (site.y + size.h - 0.5) * tile
@@ -187,16 +206,18 @@ export class View {
           c.restore()
         } else add(x, y, () => building(c, site, t, dark))
       }
-      for (const p of s.people)
-        add(p.x * tile, p.y * tile, () => {
+      for (const p of s.people) {
+        const position = this.positions.get(p.id) ?? p
+        add(position.x * tile, position.y * tile, () => {
           if (this.active === p.id) ring(c, p)
-          person(c, p, t)
+          person(c, p, animation)
           if (p.rest > 0) {
             c.fillStyle = "#fff9de"
             c.font = "bold 14px sans-serif"
             c.fillText("z Z", 10, -46)
           }
         })
+      }
     }
     rows.sort((a, b) => a.y - b.y)
     for (const row of rows) {
@@ -206,7 +227,7 @@ export class View {
       c.restore()
     }
     if (dark > 0) {
-      c.fillStyle = "rgba(36,51,101," + dark * 0.47 + ")"
+      c.fillStyle = `rgba(36,51,101,${dark * 0.47})`
       c.fillRect(x0 * tile, y0 * tile, (x1 - x0) * tile, (y1 - y0) * tile)
       for (const site of s.sites)
         if (site.finished && site.kind !== "field") {

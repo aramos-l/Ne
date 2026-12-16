@@ -88,6 +88,6 @@ export type Person = z.infer<typeof person>
 export type Site = z.infer<typeof building>
 export type Job = z.infer<typeof job>
 export type Stock = z.infer<typeof inventory>
-export const key = (p: Pos) => p.x + "," + p.y
+export const key = (p: Pos) => `${p.x},${p.y}`
 export const round = (p: Pos) => ({ x: Math.round(p.x), y: Math.round(p.y) })
 export const dist = (a: Pos, b: Pos) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y)

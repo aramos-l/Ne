@@ -66,6 +66,7 @@ const same = (a: Pos, b: Pos) => a.x === b.x && a.y === b.y
 
 export class Game {
   world: World
+  readonly blocked = new Set<number>()
   constructor(public s: State) {
     this.world = new World(s)
   }
@@ -83,6 +84,7 @@ export class Game {
     const s = this.s,
       b = s.sites.find((t) => t.id === id)
     if (b?.finished) return
+    this.blocked.clear()
     s.orders = s.orders.filter((o) => o.id !== id)
     if (b) {
       s.sites = s.sites.filter((t) => t.id !== id)
@@ -138,6 +140,7 @@ export class Game {
       crop: "prepare",
       growth: 0,
     }
+    this.blocked.clear()
     this.s.sites.push(b)
     return b
   }
@@ -177,10 +180,11 @@ export class Game {
     const s = this.s
     const reserved = (id: number) => s.people.some((a) => a.job?.target === id)
     for (const o of s.orders
-      .filter((o) => (!item || o.item === item) && !reserved(o.id))
+      .filter((o) => (!item || o.item === item) && !reserved(o.id) && !this.blocked.has(o.id))
       .sort(nearest(p))
-      .slice(0, 20)) {
+      .slice(0, 4)) {
       if (this.take(p, "collect", o, o.id, harvest[o.item].time, o.item)) return true
+      this.blocked.add(o.id)
     }
     if (!item) return false
     // Local subsistence and blueprint requirements can initiate nearby harvesting.
@@ -261,6 +265,7 @@ export class Game {
       case "collect": {
         const o = s.orders.find((t) => t.id === j.target)
         if (!o || this.world.item(o) !== g) return
+        this.blocked.clear()
         s.cleared[key(o)] = g
         p.bag[g] += harvest[g].amount
         s.orders = s.orders.filter((t) => t !== o)
@@ -275,6 +280,13 @@ export class Game {
       case "fetch":
         if (b && t && t.stock[g] >= j.amount) {
           t.stock[g] -= j.amount
+          if (
+            t !== s.stores[0] &&
+            goods.every((item) => !t.stock[item]) &&
+            !s.sites.some((b) => same(b, t))
+          ) {
+            s.stores = s.stores.filter((store) => store !== t)
+          }
           p.bag[g] += j.amount
           this.take(p, "deliver", b, b.id, 1.5, g, j.amount)
         }
@@ -380,6 +392,10 @@ export class Game {
         const point = { x: dir.x * r, y: dir.y * r }
         if (!open(this.world, point)) continue
         const p = newPerson(s.next, s.seed, point)
+        if (p.look === s.people[0].look) {
+          p.look = (p.look + 1) % names.length
+          p.name = names[p.look]
+        }
         if (this.take(p, "arrive", s.stores[0], 0, 1)) {
           s.next++
           s.people.push(p)
@@ -396,6 +412,8 @@ export class Game {
         b.growth += step
         if (b.growth >= growth) b.crop = "ripe"
       }
+    if (this.blocked.size && Math.floor(s.clock / 30) !== Math.floor((s.clock - step) / 30))
+      this.blocked.clear()
     for (const p of s.people) this.advance(p)
     if (s.people.length === 1) this.invite()
   }

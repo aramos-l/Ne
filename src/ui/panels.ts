@@ -27,7 +27,7 @@ export function slots(entries: Slot[]) {
    entries
      .map((slot, i) => {
        const d = date(slot.state.clock)
-       return `<div class="slot">${btn("open:" + i, `<span>${escapeText(slot.state.seed)}${slot.id.startsWith("auto-") ? " · " + es.auto : ""}<small>${d.season} ${d.day} · ${d.time} · ${new Date(slot.at).toLocaleString("es-ES", { dateStyle: "short", timeStyle: "short" })}</small></span>`, undefined, "", "" + es.load)}${small("download:" + i, "export", es.export)}${small("delete:" + i, "delete", es.delete)}</div>`
+       return `<div class="slot">${btn(`open:${i}`, `<span>${escapeText(slot.state.seed)}${slot.id.startsWith("auto-") ? ` · ${es.auto}` : ""}<small>${d.season} ${d.day} · ${d.time} · ${new Date(slot.at).toLocaleString("es-ES", { dateStyle: "short", timeStyle: "short" })}</small></span>`, undefined, "", `${es.load}`)}${small(`download:${i}`, "export", es.export)}${small(`delete:${i}`, "delete", es.delete)}</div>`
      })
      .join("") || `<p>${es.empty}</p>`
  }</div>${btn("import", es.import, "import")}`
@@ -36,11 +36,11 @@ export function hud() {
   return `<div id="top">
  <div class="bar" id="inventory"></div>
  <div class="bar" id="date"></div>
- <div class="right"><div class="bar" id="speed">${small("pause", "pause", es.pause)}${[1, 2, 5, 10].map((n) => btn("speed:" + n, n + "×", undefined, "", es.speed + " " + n + "×")).join("")}</div>${btn("menu", "", "menu", "bar small", es.menu)}</div>
+ <div class="right"><div class="bar" id="speed">${small("pause", "pause", es.pause)}${[1, 2, 5, 10].map((n) => btn(`speed:${n}`, `${n}×`, undefined, "", `${es.speed} ${n}×`)).join("")}</div>${btn("menu", "", "menu", "bar small", es.menu)}</div>
  </div>
  <div id="hint"></div><aside class="card"></aside>
  <footer><nav class="bar tools">${(["gather", "build", "people", "events"] as const).map((k, i) => btn(k, es[k], k, "", es[k] + [" (R)", " (B)", " (P)", " (L)"][i])).join("")}</nav></footer>
- <div id="camera" class="bar">${small("center", "center", es.center + " (C)")}${small("guide", "guide", es.guide)}</div>`
+ <div id="camera" class="bar">${small("center", "center", `${es.center} (C)`)}${small("guide", "guide", es.guide)}</div>`
 }
 const activity = (p: Person) =>
   es.activities[
@@ -56,13 +56,13 @@ function personPanel(v: View, p: Person) {
   const following = p.id === v.follow
   return (
     head(escapeText(p.name)) +
-    row(p.age + " " + es.years, activity(p)) +
+    row(`${p.age} ${es.years}`, activity(p)) +
     `<p>${es.personality[p.trait]}</p>` +
-    row(es.energy, Math.round(p.energy) + "%") +
-    row(es.hungry, Math.round(p.hunger) + "%") +
+    row(es.energy, `${Math.round(p.energy)}%`) +
+    row(es.hungry, `${Math.round(p.hunger)}%`) +
     `<h3>${es.bag}</h3>` +
     counts(p.bag) +
-    btn("follow:" + p.id, following ? es.stop : es.follow, "center", "primary")
+    btn(`follow:${p.id}`, following ? es.stop : es.follow, "center", "primary")
   )
 }
 function history(s: State) {
@@ -72,7 +72,7 @@ function history(s: State) {
       .map((e) => {
         const d = date(e.clock)
         const name = e.key === "cancel" || e.key === "built" ? es[e.detail as Kind] : null
-        return `<p class="event"><small>${d.season} ${d.day} · ${d.time}</small>${typeof name === "string" ? es.log[e.key] + " · " + name : escapeText(e.detail) + " " + es.log[e.key]}</p>`
+        return `<p class="event"><small>${d.season} ${d.day} · ${d.time}</small>${typeof name === "string" ? `${es.log[e.key]} · ${name}` : `${escapeText(e.detail)} ${es.log[e.key]}`}</p>`
       })
       .join("")
   )
@@ -85,7 +85,7 @@ export function panel(v: View, mode: string) {
       kinds
         .map((k) =>
           btn(
-            "plan:" + k,
+            `plan:${k}`,
             `<span>${es[k]}</span><small>${icon("wood")}${plans[k].wood} ${icon("stone")}${plans[k].stone}</small>`,
             k,
             "plan",
@@ -101,7 +101,7 @@ export function panel(v: View, mode: string) {
         .map(
           (
             p,
-          ) => `<div class="worker">${btn("person:" + p.id, escapeText(p.name), "people", "", es.center)}<small>${activity(p)}</small></div>
+          ) => `<div class="worker">${btn(`person:${p.id}`, escapeText(p.name), "people", "", es.center)}<small>${activity(p)}</small></div>
  <h3>${es.priorities}</h3>${trades.map((k) => `<label class="row">${es[k]}<select aria-label="${es[k]}" data-id="${p.id}" data-trade="${k}">${es.levels.map((l, i) => `<option value="${i}" ${p.priorities[k] === i ? "selected" : ""}>${l}</option>`).join("")}</select></label>`).join("")}`,
         )
         .join("") +
@@ -117,20 +117,20 @@ export function panel(v: View, mode: string) {
     if (!b.finished)
       return (
         html +
-        row(es.wood, b.delivered.wood + " / " + spec.wood) +
-        row(es.stone, b.delivered.stone + " / " + spec.stone) +
-        row(es.jobs, Math.floor((b.work / spec.time) * 100) + "%") +
-        btn("cancel:" + b.id, es.cancel, "close")
+        row(es.wood, `${b.delivered.wood} / ${spec.wood}`) +
+        row(es.stone, `${b.delivered.stone} / ${spec.stone}`) +
+        row(es.jobs, `${Math.floor((b.work / spec.time) * 100)}%`) +
+        btn(`cancel:${b.id}`, es.cancel, "close")
       )
     html += row(
       es.jobs,
       b.kind === "field"
-        ? es.crops[b.crop] + (b.crop === "grow" ? " " + Math.floor((b.growth / growth) * 100) + "%" : "")
+        ? es.crops[b.crop] + (b.crop === "grow" ? ` ${Math.floor((b.growth / growth) * 100)}%` : "")
         : es.ready,
     )
     if (b.kind === "store")
       html += counts(s.stores.find((t) => key(t) === key(b))?.stock ?? { wood: 0, stone: 0, food: 0 })
-    if (b.kind === "hut" && s.people.length === 1) html += "<p>" + es.homeHint + "</p>"
+    if (b.kind === "hut" && s.people.length === 1) html += `<p>${es.homeHint}</p>`
     return html
   }
   const store = s.stores.find((t) => t.id === v.active)
@@ -139,7 +139,11 @@ export function panel(v: View, mode: string) {
     const o = s.orders.find((o) => v.selected && key(o) === key(v.selected))
     const item = v.game.world.item(v.selected)
     if (item)
-      return head(es.map[item]) + btn(o ? "cancel:" + o.id : "mark", o ? es.undo : es.designate, "gather")
+      return (
+        head(es.map[item]) +
+        (o && v.game.blocked.has(o.id) ? `<p>${es.blocked}</p>` : "") +
+        btn(o ? `cancel:${o.id}` : "mark", o ? es.undo : es.designate, "gather")
+      )
   }
   return ""
 }
