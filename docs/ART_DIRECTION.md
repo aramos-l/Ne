@@ -1,0 +1,78 @@
+# Ne
+
+Dirección artística
+
+Este apartado tiene una importancia prioritaria.
+
+El videojuego debe tener una estética 2D cenital ligeramente ilustrada, suave, cálida, orgánica, acogedora y visualmente agradable.
+
+Buscar una sensación de pequeño mundo vivo o cuento ilustrado interactivo.
+
+No es obligatorio utilizar pixel art tradicional. Se permite y se prefiere una estética ilustrada de mayor resolución si permite conseguir formas más orgánicas, suaves y atractivas.
+
+Características:
+
+- Formas redondeadas y naturales.
+- Colores pastel moderadamente saturados.
+- Praderas verdes luminosas.
+- Bosques con diferentes tonalidades.
+- Agua azul turquesa suave.
+- Caminos de tierra cálidos.
+- Edificios de madera y tejados de tonos naturales.
+- Personajes pequeños, simpáticos y visualmente diferenciables.
+- Sombras suaves.
+- Animaciones fluidas.
+- Transiciones naturales entre terrenos.
+- Vegetación con variaciones visuales.
+- Iluminación ambiental agradable.
+- Profundidad visual mediante superposición de elementos y orden de renderizado.
+- Interfaz limpia, ligera y elegante.
+
+Paleta cromática orientativa:
+
+- Pradera: #A8C98B
+- Bosque: #739C72
+- Caminos: #E3CBA2
+- Agua: #8EBFCB
+- Madera: #B58B67
+- Tejados: #D49B83
+- Luz cálida: #F4E9D5
+- Noche: #8494AF
+
+La paleta es una referencia, no una limitación estricta. Utilizar variaciones cromáticas para proporcionar riqueza visual y evitar una apariencia plana.
+
+Evitar expresamente:
+
+- Estéticas oscuras, lúgubres o agresivas.
+- Contornos negros gruesos.
+- Pixel art excesivamente rígido.
+- Colores demasiado saturados.
+- Personajes representados mediante simples cuadrados.
+- Árboles representados únicamente mediante círculos básicos sin detalle.
+- Emojis utilizados como gráficos definitivos.
+- Terrenos que parezcan tableros cuadriculados.
+- Interfaces industriales, pesadas o excesivamente oscuras.
+- Oscuridad nocturna que dificulte observar el mundo.
+- Apariencia de prototipo técnico o demostración de un motor gráfico.
+- Repetición visual excesiva de árboles, piedras, plantas y otros elementos naturales.
+
+Aunque internamente exista una cuadrícula, esta no debe resultar evidente durante el juego normal. Mostrarla únicamente cuando sea útil, por ejemplo, durante la colocación de construcciones.
+
+La noche debe utilizar tonos azulados suaves, manteniendo una visibilidad adecuada. Las hogueras y ventanas iluminadas deben generar una sensación cálida.
+
+Introducir pequeños detalles ambientales siempre que sean viables:
+
+- Movimiento de las copas de los árboles.
+- Reflejos y movimiento del agua.
+- Humo de chimeneas y hogueras.
+- Hierba, flores y pequeñas variaciones del suelo.
+- Animaciones de trabajo y descanso.
+- Transiciones suaves entre momentos del día.
+
+Utilizar gráficos originales, generados proceduralmente o mediante recursos vectoriales y sprites propios. También se permiten recursos externos con licencias compatibles, siempre que se documente su procedencia y exista coherencia artística.
+
+No copiar recursos gráficos de otros videojuegos.
+
+La estética debe estar presente desde la primera versión, aunque algunos recursos gráficos iniciales sean provisionales.
+
+Separar los recursos gráficos de la lógica del juego para poder mejorar o sustituir los sprites sin modificar la simulación.

@@ -1,0 +1,56 @@
+import {key,type Good,type Pos,type State} from './model'
+export const chunkSize=16
+export type Cell=Pos & {water:boolean, lush:number,resource?:Good,variant:number}
+export function seedOf(seed:string){
+ let h=2166136261
+ for(const c of seed) h=Math.imul(h^c.charCodeAt(0),16777619)
+ return h
+}
+export function hash(x:number,y:number,seed:number){
+ let h=Math.imul(x,374761393)+Math.imul(y,668265263)+Math.imul(seed,69069)
+ h=Math.imul(h^(h>>>13),1274126177)
+ return ((h^(h>>>16))>>>0)/4294967296
+}
+function smooth(t:number){return t*t*(3-2*t)}
+export function noise(x:number,y:number,s:number){
+ const a=Math.floor(x),b=Math.floor(y),u=smooth(x-a),v=smooth(y-b)
+ return (hash(a,b,s)*(1-u)+hash(a+1,b,s)*u)*(1-v)+(hash(a,b+1,s)*(1-u)+hash(a+1,b+1,s)*u)*v
+}
+const start:Record<string,Good>={
+ '-4,-2':'wood','-5,-1':'wood','-5,2':'wood','-4,4':'wood','0,-4':'wood','4,-3':'wood','5,2':'wood',
+ '-3,2':'stone','3,-3':'stone','4,3':'stone','-2,-3':'food','3,2':'food','-4,0':'food'
+}
+export class World{
+ readonly seed:number
+ private chunks=new Map<string,Cell[]>()
+ constructor(public state:State){this.seed=seedOf(state.seed)}
+ // Continuous river edge, also used to paint the banks between tile centers.
+ edge(x:number,y:number){
+ const s=this.seed
+ const river=9.6+Math.sin(y*.33)*1.6+(noise(0,y/7,s)-.5)*2.5
+ const d=Math.abs(x-river-42*Math.round((x-river)/42))
+ return d-1.6-noise(x/4,y/5,s+34)*1.2+(noise(x*1.3,y*1.3,s+11)-.5)*.45
+ }
+ private generate(x:number,y:number):Cell{
+ const s=this.seed,variant=hash(x,y,s),lush=noise(x/6,y/6,s+1)
+ const water=this.edge(x,y)<0
+ const cell:Cell={x,y,water,lush,variant}
+ if(water)return cell
+ if(Math.abs(x)<=5&&Math.abs(y)<=4)cell.resource=start[key(cell)]
+ else if(variant<.085+lush**3*.81)cell.resource="wood"
+ else if(hash(x,y,s-6)<.052)cell.resource="stone"
+ else if(hash(x,y,s-5)<.055)cell.resource="food"
+ return cell
+ }
+ cell(x:number,y:number){
+ const n=chunkSize,cx=Math.floor(x/n),cy=Math.floor(y/n),id=cx+','+cy
+ let chunk=this.chunks.get(id)
+ if(!chunk){
+ if(this.chunks.size>=96)this.chunks.delete(this.chunks.keys().next().value as string)
+ chunk=Array.from({length:n*n},(_,i)=>this.generate(cx*n+i%n,cy*n+Math.floor(i/n)))
+ this.chunks.set(id,chunk)
+ }
+ return chunk[(y-cy*n)*n+x-cx*n]
+ }
+ item(p:Pos){return this.state.cleared[key(p)]?undefined:this.cell(p.x,p.y).resource}
+}
