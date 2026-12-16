@@ -136,6 +136,35 @@ button:active {
   min-width: 90px;
   padding: 7px 12px;
 }
+.filters {
+  display: flex;
+  gap: 4px;
+}
+.filters button {
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+  padding: 7px 3px;
+  font-size: 12px;
+  border: 1px solid #cac5af;
+}
+.filters button[aria-pressed="true"] {
+  background: #e5efce;
+  border-color: #7b9967;
+}
+.filters button[aria-pressed="false"] {
+  text-decoration: line-through;
+  color: #786455;
+}
+.card .demolish {
+  font-size: 14px;
+  color: #8e4838;
+  margin-top: 16px;
+}
+aside .row b {
+  text-align: right;
+}
+
 button.on,
 button.primary {
   color: #fff8df;
@@ -514,4 +543,12 @@ footer {
   h1 {
     font-size: 90px;
   }
+}
+#inventory button.supply {
+  padding: 4px 5px;
+  border: 0;
+  border-radius: 8px;
+}
+.filters button[aria-pressed="false"] svg {
+  filter: grayscale(1);
 }

@@ -1,0 +1,143 @@
+{
+  "version": 1,
+  "seed": "Valle",
+  "clock": 1406.3999999998164,
+  "next": 30,
+  "speed": 0,
+  "people": [
+    {
+      "id": 1,
+      "name": "Nil",
+      "look": 10,
+      "age": 31,
+      "trait": "build",
+      "x": -3,
+      "y": -1,
+      "priorities": { "gather": 2, "build": 2, "farm": 2 },
+      "job": {
+        "action": "walk",
+        "target": 0,
+        "source": 0,
+        "item": "wood",
+        "amount": 0,
+        "route": [],
+        "progress": 1.9040000000000008,
+        "duration": 2
+      },
+      "bag": { "wood": 0, "stone": 0, "food": 0 },
+      "hunger": 0.306,
+      "energy": 98.7810000000002,
+      "rest": 0,
+      "idle": 0
+    },
+    {
+      "id": 22,
+      "name": "Nico",
+      "look": 7,
+      "age": 28,
+      "trait": "build",
+      "x": 2,
+      "y": 2,
+      "priorities": { "gather": 2, "build": 2, "farm": 2 },
+      "job": {
+        "action": "reap",
+        "target": 9,
+        "source": 0,
+        "item": "food",
+        "amount": 0,
+        "route": [],
+        "progress": 3.0000000000000013,
+        "duration": 9
+      },
+      "bag": { "wood": 0, "stone": 0, "food": 0 },
+      "hunger": 42.94800000000126,
+      "energy": 99.31000000000012,
+      "rest": 0,
+      "idle": 0
+    }
+  ],
+  "sites": [
+    {
+      "x": 1,
+      "y": -1,
+      "id": 8,
+      "kind": "hut",
+      "delivered": { "wood": 45, "stone": 16, "food": 0 },
+      "work": 135,
+      "finished": true,
+      "crop": "prepare",
+      "growth": 0
+    },
+    {
+      "x": -1,
+      "y": 2,
+      "id": 9,
+      "kind": "field",
+      "delivered": { "wood": 4, "stone": 0, "food": 0 },
+      "work": 14,
+      "finished": true,
+      "crop": "ripe",
+      "growth": 165.0999999999949
+    },
+    {
+      "x": -2,
+      "y": -2,
+      "id": 10,
+      "kind": "store",
+      "delivered": { "wood": 10, "stone": 4, "food": 0 },
+      "work": 36,
+      "finished": true,
+      "crop": "prepare",
+      "growth": 0
+    },
+    {
+      "x": 0,
+      "y": -2,
+      "id": 11,
+      "kind": "fire",
+      "delivered": { "wood": 3, "stone": 2, "food": 0 },
+      "work": 12,
+      "finished": true,
+      "crop": "prepare",
+      "growth": 0
+    }
+  ],
+  "stores": [
+    { "x": -1, "y": 1, "id": 2, "stock": { "wood": 3, "stone": 2, "food": 0 } },
+    { "x": -2, "y": -2, "id": 28, "stock": { "wood": 0, "stone": 4, "food": 4 } }
+  ],
+  "orders": [],
+  "cleared": {
+    "-4,0": "food",
+    "-3,2": "stone",
+    "-5,0": "wood",
+    "-5,-1": "wood",
+    "-5,2": "wood",
+    "0,-4": "wood",
+    "2,4": "wood",
+    "3,4": "wood",
+    "5,2": "wood",
+    "-4,3": "wood",
+    "-4,-2": "wood",
+    "1,-4": "stone",
+    "4,3": "stone",
+    "-2,4": "stone",
+    "-6,-1": "wood",
+    "-4,4": "wood",
+    "-3,-4": "wood",
+    "-7,-2": "wood",
+    "3,-3": "stone",
+    "-2,-6": "stone",
+    "-5,3": "stone"
+  },
+  "events": [
+    { "clock": 1198.8000000000052, "key": "crop", "detail": "Nil" },
+    { "clock": 1188.3000000000147, "key": "built", "detail": "fire" },
+    { "clock": 1164.2000000000367, "key": "built", "detail": "store" },
+    { "clock": 998.5000000001585, "key": "built", "detail": "field" },
+    { "clock": 957.8000000001492, "key": "arrived", "detail": "Nico" },
+    { "clock": 927.3000000001423, "key": "built", "detail": "hut" },
+    { "clock": 0, "key": "found", "detail": "Nil" }
+  ],
+  "welcome": 22.000000000000043
+}

@@ -1,4 +1,4 @@
-import { plans } from "../sim/content"
+import { growth, plans, teardownTime } from "../sim/content"
 import { type Kind, key, type Person, type Pos, round, type Site } from "../sim/model"
 import { type Game, hour } from "../sim/settlement"
 import { hash } from "../sim/world"
@@ -56,7 +56,9 @@ export class View {
     }
   }
   hit(p: Pos) {
-    return this.game.s.people.find((a) => Math.abs(p.x - a.x) < 0.38 && p.y - a.y > -1 && p.y - a.y < 0.2)
+    return this.game.s.people.find(
+      (a) => !a.indoors && Math.abs(p.x - a.x) < 0.38 && p.y - a.y > -1 && p.y - a.y < 0.2,
+    )
   }
   resource(p: Pos) {
     const cell = round(p)
@@ -111,7 +113,6 @@ export class View {
     function add(x: number, y: number, paint: () => void) {
       rows.push({ x, y, paint })
     }
-    const markers = new Map(s.orders.map((o) => [key(o), o.id]))
     for (let y = y0; y <= y1; y++)
       for (let x = x0; x <= x1; x++) {
         const cell = world.cell(x, y),
@@ -149,25 +150,12 @@ export class View {
           if (s.cleared[key(cell)] === "wood") add(px, py, () => stump(c))
           continue
         }
-        const chosen = markers.get(key(cell))
         add(px + Math.sin(v) * 6, py + 8 + Math.cos(v) * 5, () => {
           if (item === "wood") {
             if (!this.menu && s.people.some((a) => Math.abs(a.x - x) < 0.8 && a.y < y && a.y > y - 2))
               c.globalAlpha = 0.5
             tree(c, v, t)
           } else stamp(c, item + v, (q) => (item === "stone" ? stone(q, v) : bush(q, v)))
-          if (chosen) {
-            const job = s.people.find((p) => p.job?.action === "collect" && p.job.target === chosen)?.job
-            if (job && !job.route.length) {
-              c.strokeStyle = "#ffe080"
-              c.lineWidth = 3
-              c.beginPath()
-              c.arc(0, 0, 12, -Math.PI / 2, (tau * job.progress) / job.duration - Math.PI / 2)
-              c.stroke()
-            }
-            oval(c, "#325745", 0, 0, 10, 10)
-            line(c, "#fff2bd", 2, -4, -1, -1, 3, 5, -4)
-          }
         })
       }
     if (this.menu) {
@@ -179,7 +167,7 @@ export class View {
       })
       add(213, 125, () => {
         c.scale(0.87, 0.86)
-        building(c, { kind: "field", finished: true, crop: "grow", growth: 145 } as Site, t, dark)
+        building(c, { kind: "field", finished: true, crop: "grow", growth: growth * 0.88 } as Site, t, dark)
       })
       add(20, 99, () => {
         c.scale(1.28, 1.28)
@@ -207,6 +195,7 @@ export class View {
         } else add(x, y, () => building(c, site, t, dark))
       }
       for (const p of s.people) {
+        if (p.indoors) continue
         const position = this.positions.get(p.id) ?? p
         add(position.x * tile, position.y * tile, () => {
           if (this.active === p.id) ring(c, p)
@@ -230,7 +219,7 @@ export class View {
       c.fillStyle = `rgba(36,51,101,${dark * 0.47})`
       c.fillRect(x0 * tile, y0 * tile, (x1 - x0) * tile, (y1 - y0) * tile)
       for (const site of s.sites)
-        if (site.finished && site.kind !== "field") {
+        if (site.finished && (site.kind === "hut" || site.kind === "fire")) {
           const size = plans[site.kind]
           light(c, "#ffb94565", (site.x + (size.w - 1) / 2) * tile, (site.y + size.h - 1) * tile, 120 * dark)
         }
@@ -243,7 +232,36 @@ export class View {
       if (dark) light(c, "#fff66b9a", x, y, 8)
     }
     c.globalAlpha = 1
-    if (!this.menu) this.overlay(c)
+    if (!this.menu) {
+      this.overlay(c)
+      // Screen-readable marks always follow all depth-sorted sprites and lighting.
+      for (const o of s.orders) {
+        if (o.x < x0 || o.y < y0 || o.x > x1 || o.y > y1) continue
+        const job = s.people.find((p) => p.job?.target === o.id)?.job
+        const x = o.x * tile,
+          y = o.y * tile + 8
+        if (job && !job.route.length) {
+          box(c, "#384638", x - 24, y - 5, 48, 10, 5)
+          box(c, "#ffe080", x - 22, y - 3, (44 * job.progress) / job.duration, 6, 3)
+        } else {
+          oval(c, "#325745", x, y, 9, 9)
+          line(c, "#fff2bd", 2, x - 4, y - 1, x - 1, y + 3, x + 5, y - 4)
+        }
+      }
+      for (const b of s.sites) {
+        const x = (b.x + (plans[b.kind].w - 1) / 2) * tile,
+          y = b.y * tile
+        if (b.demolition !== null) {
+          box(c, "#734133", x - 22, y - 4, 44, 8, 4)
+          box(c, "#ffbf74", x - 20, y - 2, (40 * b.demolition) / teardownTime, 4, 2)
+        } else if (s.people.some((p) => p.indoors && p.home === b.id)) {
+          oval(c, "#33574e", x, y - 21, 17, 11)
+          c.fillStyle = "#fff6d7"
+          c.font = "bold 13px Nunito"
+          c.fillText("z Z", x - 9, y - 17)
+        }
+      }
+    }
     c.restore()
     const vignette = c.createRadialGradient(
       width * 0.52,

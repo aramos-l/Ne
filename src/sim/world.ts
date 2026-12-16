@@ -50,13 +50,40 @@ const start: Record<string, Good> = {
 }
 export class World {
   readonly seed: number
+  private opening = { ...start }
+  private lake = { x: 0, y: 0, ratio: 1 }
   private chunks = new Map<string, Cell[]>()
   constructor(public state: State) {
     this.seed = seedOf(state.seed)
+    if (state.generator === 2) {
+      const angle = hash(81, 35, this.seed) * Math.PI * 2
+      this.lake = {
+        x: 10 * Math.cos(angle),
+        y: 10 * Math.sin(angle),
+        ratio: 0.66 + hash(12, 5, this.seed) * 0.8,
+      }
+      // Keep the walkable core and starting supply, permute the outer ring.
+      const ring: string[] = []
+      for (let x = -5; x <= 5; x++)
+        for (let y = -4; y <= 4; y++) if (Math.abs(x) === 5 || Math.abs(y) === 4) ring.push(key({ x, y }))
+      const shuffled = [...ring].sort((a, b) => hash(seedOf(a), 3, this.seed) - hash(seedOf(b), 3, this.seed))
+      ring.forEach((id, i) => {
+        this.opening[id] = start[shuffled[i]]
+      })
+    }
   }
   // Continuous river edge, also used to paint the banks between tile centers.
   edge(x: number, y: number) {
     const s = this.seed
+    if (this.state.generator === 2) {
+      const low = noise(x / 14, y / 14, s + 72)
+      const medium = noise(x / 6, y / 6, s - 15)
+      const detail = (noise(x / 2, y / 2, s + 43) - 0.5) * 1.25 + (noise(x, y, s + 98) - 0.5) * 0.43
+      const pools = (low * 0.69 + medium * 0.31 - 0.32) * 12
+      const lake = Math.hypot(x - this.lake.x, (y - this.lake.y) * this.lake.ratio) - 3.4 + (medium - 0.5) * 3
+      const clearing = 6.9 - Math.hypot(x, y)
+      return Math.max(clearing, Math.min(pools, lake) + detail)
+    }
     const river = 9.6 + Math.sin(y * 0.33) * 1.6 + (noise(0, y / 7, s) - 0.5) * 2.5
     const d = Math.abs(x - river - 42 * Math.round((x - river) / 42))
     return d - 1.6 - noise(x / 4, y / 5, s + 34) * 1.2 + (noise(x * 1.3, y * 1.3, s + 11) - 0.5) * 0.45
@@ -68,7 +95,7 @@ export class World {
     const water = this.edge(x, y) < 0
     const cell: Cell = { x, y, water, lush, variant }
     if (water) return cell
-    if (Math.abs(x) <= 5 && Math.abs(y) <= 4) cell.resource = start[key(cell)]
+    if (Math.abs(x) <= 5 && Math.abs(y) <= 4) cell.resource = this.opening[key(cell)]
     else if (variant < 0.085 + lush ** 3 * 0.81) cell.resource = "wood"
     else if (hash(x, y, s - 6) < 0.052) cell.resource = "stone"
     else if (hash(x, y, s - 5) < 0.055) cell.resource = "food"

@@ -36,7 +36,7 @@ test("Ciclo completo con transporte, cultivo, segundo habitante y balance de mat
     g.designate(p)
   assert.ok(g.place("hut", { x: 1, y: -1 }))
   assert.equal(g.place("store", { x: 1, y: -1 }), undefined)
-  assert.equal(g.place("fire", { x: 9, y: 0 }), undefined)
+  assert.equal(g.place("fire", { x: -3, y: 2 }), undefined)
   assert.ok(g.place("store", { x: -2, y: -2 }))
   assert.ok(g.place("field", { x: -1, y: 2 }))
   assert.ok(g.place("fire", { x: 0, y: -2 }))
@@ -45,7 +45,8 @@ test("Ciclo completo con transporte, cultivo, segundo habitante y balance de mat
     () =>
       g.s.people.length === 2 &&
       g.s.sites.every((b) => b.finished) &&
-      g.s.events.some((e) => e.key === "crop"),
+      g.s.harvested > 0 &&
+      g.s.events.some((e) => e.key === "arrived"),
   )
   assert.ok(g.s.events.some((e) => e.key === "arrived"))
   for (const p of g.s.people) assert.ok(open(g.world, { x: Math.round(p.x), y: Math.round(p.y) }))
@@ -110,6 +111,7 @@ test("La persona recupera una orden al reactivar su oficio", () => {
 })
 test("La ribera opuesta no impide cumplir una orden accesible ni permite construir al otro lado", () => {
   const g = create()
+  g.s.generator = 1
   let x = 16
   while (!g.world.item({ x, y: 0 })) x++
   g.designate({ x, y: 0 })

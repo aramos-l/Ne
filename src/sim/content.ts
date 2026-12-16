@@ -16,7 +16,7 @@ export const harvest = {
   stone: { time: 36, amount: 4 },
   food: { time: 7, amount: 5 },
 }
-export const growth = 165
+export const growth = day * 2
 export const capacity = 5
 export const priority = { gather: 2, build: 2, farm: 2 }
 export const empty = () => ({ wood: 0, stone: 0, food: 0 })
@@ -34,3 +34,10 @@ export const names = [
   "Nil",
   "Vera",
 ]
+export const yieldPerField = 10
+export const dailyFood = 2
+export const pantryDays = 3
+export const beds = 2
+export const storeLimit = 100
+export const salvageRate = 0.75
+export const teardownTime = 20

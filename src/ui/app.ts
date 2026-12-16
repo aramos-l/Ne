@@ -1,7 +1,7 @@
 import { tile } from "../art/brush"
 import { type Tool, View } from "../art/view"
 import { decode, download, list, remove, type Slot, save, slotId, upload } from "../save"
-import { key, type Pos, round, type State, type Trade } from "../sim/model"
+import { type Good, key, type Pos, round, type State, type Trade } from "../sim/model"
 import { inside } from "../sim/navigation"
 import { fresh, Game, hour, reserve, Timer } from "../sim/settlement"
 import { date, es } from "./es"
@@ -17,7 +17,7 @@ function html(selector: string, value: string) {
   }
 }
 function scene() {
-  return new View(new Game(fresh("Valle de Ne")), true)
+  return new View(new Game({ ...fresh("Valle de Ne"), generator: 1 }), true)
 }
 const file = el<HTMLInputElement>("#file")
 const root = el("#ui")
@@ -355,7 +355,7 @@ export class App {
         const slot = this.entries[n || 0]
         if (!v.menu && !(await this.auto())) return
         try {
-          this.start(decode(slot.state), slot.id)
+          this.start(decode(slot.state), slot.state.version === 2 ? slot.id : "")
         } catch {
           this.toast(es.invalid)
         }
@@ -409,6 +409,7 @@ export class App {
       }
       case "build":
       case "people":
+      case "food":
       case "events": {
         const show = this.pane !== a
         this.clear()
@@ -423,6 +424,12 @@ export class App {
         if (show) v.tool = tool
         break
       }
+      case "demolish":
+        v.game.demolish(n)
+        break
+      case "filter":
+        v.game.filter(v.active, arg as Good)
+        break
       case "cancel":
         v.game.cancel(n)
         this.clear()
@@ -438,7 +445,10 @@ export class App {
       s = v.game.s
     if (v.menu) return
     const d = date(s.clock)
-    html("#inventory", counts(reserve(s)) + btn("people", String(s.people.length), "people", "", es.people))
+    html(
+      "#inventory",
+      counts(reserve(s), true) + btn("people", String(s.people.length), "people", "", es.people),
+    )
     html(
       "#date",
       icon(hour(s.clock) > 6 && hour(s.clock) < 19 ? "sun" : "moon") +
