@@ -1,60 +1,80 @@
-import {test} from 'node:test'
-import assert from 'node:assert/strict'
-import {fresh,Game,Timer,reserve} from '../src/sim/settlement'
-import {goods} from '../src/sim/content'
-import {open} from '../src/sim/navigation'
-import {key} from '../src/sim/model'
-const create=()=>new Game(fresh('Valle'))
-function until(g:Game,condition:()=>boolean,max=12000){
- for(let i=0;i<max;i++){
- if(condition())return
- g.tick()
- }
- assert.fail(JSON.stringify(g.s))
+import assert from "node:assert/strict"
+import { test } from "node:test"
+import { goods } from "../src/sim/content"
+import { key } from "../src/sim/model"
+import { open } from "../src/sim/navigation"
+import { fresh, Game, reserve, Timer } from "../src/sim/settlement"
+
+const create = () => new Game(fresh("Valle"))
+function until(g: Game, condition: () => boolean, max = 12000) {
+  for (let i = 0; i < max; i++) {
+    if (condition()) return
+    g.tick()
+  }
+  assert.fail(JSON.stringify(g.s))
 }
-test('La semilla y las talas sobreviven al descarte de chunks',()=>{
- const a=create(),b=create(),tile={x:-4,y:-2}
- assert.ok(a.designate(tile))
- assert.equal(a.designate(tile),false)
- until(a,()=>reserve(a.s).wood>0)
- for(let i=0;i<200;i++)a.world.cell(i*16,4)
- assert.deepEqual(a.world.cell(-4,-2),b.world.cell(-4,-2))
- assert.equal(a.world.item(tile),undefined)
- assert.equal(b.world.item(tile),'wood')
- assert.ok(a.s.cleared[key(tile)])
+test("La semilla y las talas sobreviven al descarte de chunks", () => {
+  const a = create(),
+    b = create(),
+    tile = { x: -4, y: -2 }
+  assert.ok(a.designate(tile))
+  assert.equal(a.designate(tile), false)
+  until(a, () => reserve(a.s).wood > 0)
+  for (let i = 0; i < 200; i++) a.world.cell(i * 16, 4)
+  assert.deepEqual(a.world.cell(-4, -2), b.world.cell(-4, -2))
+  assert.equal(a.world.item(tile), undefined)
+  assert.equal(b.world.item(tile), "wood")
+  assert.ok(a.s.cleared[key(tile)])
 })
-test('Ciclo completo con transporte, cultivo, segundo habitante y balance de materiales',()=>{
- const g=create()
- for(const p of [{x:-4,y:-2},{x:4,y:3},{x:3,y:2}])g.designate(p)
- assert.ok(g.place('hut',{x:1,y:-1}))
- assert.equal(g.place('store',{x:1,y:-1}),undefined)
- assert.equal(g.place('fire',{x:9,y:0}),undefined)
- assert.ok(g.place('store',{x:-2,y:-2}))
- assert.ok(g.place('field',{x:-1,y:2}))
- assert.ok(g.place('fire',{x:0,y:-2}))
- until(g,()=>g.s.people.length===2&&g.s.sites.every(b=>b.finished)&&g.s.events.some(e=>e.key==='crop'))
- assert.ok(g.s.events.some(e=>e.key==='arrived'))
- for(const p of g.s.people)assert.ok(open(g.world,{x:Math.round(p.x),y:Math.round(p.y)}))
- for(const item of ['wood','stone'] as const){
- const extracted=Object.values(g.s.cleared).filter(g=>g===item).length*(item==='wood'?5:4)
- assert.equal(extracted,reserve(g.s)[item]+g.s.people.reduce((n,p)=>n+p.bag[item],0)+g.s.sites.reduce((n,b)=>n+b.delivered[item],0))
- }
- for(const t of g.s.stores)for(const item of goods)assert.ok(t.stock[item]>=0)
+test("Ciclo completo con transporte, cultivo, segundo habitante y balance de materiales", () => {
+  const g = create()
+  for (const p of [
+    { x: -4, y: -2 },
+    { x: 4, y: 3 },
+    { x: 3, y: 2 },
+  ])
+    g.designate(p)
+  assert.ok(g.place("hut", { x: 1, y: -1 }))
+  assert.equal(g.place("store", { x: 1, y: -1 }), undefined)
+  assert.equal(g.place("fire", { x: 9, y: 0 }), undefined)
+  assert.ok(g.place("store", { x: -2, y: -2 }))
+  assert.ok(g.place("field", { x: -1, y: 2 }))
+  assert.ok(g.place("fire", { x: 0, y: -2 }))
+  until(
+    g,
+    () =>
+      g.s.people.length === 2 &&
+      g.s.sites.every((b) => b.finished) &&
+      g.s.events.some((e) => e.key === "crop"),
+  )
+  assert.ok(g.s.events.some((e) => e.key === "arrived"))
+  for (const p of g.s.people) assert.ok(open(g.world, { x: Math.round(p.x), y: Math.round(p.y) }))
+  for (const item of ["wood", "stone"] as const) {
+    const extracted = Object.values(g.s.cleared).filter((g) => g === item).length * (item === "wood" ? 5 : 4)
+    assert.equal(
+      extracted,
+      reserve(g.s)[item] +
+        g.s.people.reduce((n, p) => n + p.bag[item], 0) +
+        g.s.sites.reduce((n, b) => n + b.delivered[item], 0),
+    )
+  }
+  for (const t of g.s.stores) for (const item of goods) assert.ok(t.stock[item] >= 0)
 })
-test('Cancelar con entrega parcial y carga en tránsito recupera todos los materiales',()=>{
- const g=create()
- const b=g.place('hut',{x:1,y:-1})
- assert.ok(b)
- until(g,()=>b.delivered.wood>0&&g.s.people[0].job?.action==='deliver')
- g.cancel(b.id)
- until(g,()=>g.s.people[0].bag.wood===0)
- assert.equal(reserve(g.s).wood,10)
+test("Cancelar con entrega parcial y carga en tránsito recupera todos los materiales", () => {
+  const g = create()
+  const b = g.place("hut", { x: 1, y: -1 })
+  assert.ok(b)
+  until(g, () => b.delivered.wood > 0 && g.s.people[0].job?.action === "deliver")
+  g.cancel(b.id)
+  until(g, () => g.s.people[0].bag.wood === 0)
+  assert.equal(reserve(g.s).wood, 10)
 })
-test('Pausa y velocidades independientes de la frecuencia de dibujo',()=>{
- for(const speed of [0,1,2,5,10] as const){
- const g=create(),timer=new Timer()
- g.s.speed=speed
- for(let i=0;i<60;i++)timer.update(g,1/60)
- assert.ok(Math.abs(g.s.clock-speed)<1e-6)
- }
+test("Pausa y velocidades independientes de la frecuencia de dibujo", () => {
+  for (const speed of [0, 1, 2, 5, 10] as const) {
+    const g = create(),
+      timer = new Timer()
+    g.s.speed = speed
+    for (let i = 0; i < 60; i++) timer.update(g, 1 / 60)
+    assert.ok(Math.abs(g.s.clock - speed) < 1e-6)
+  }
 })

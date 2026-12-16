@@ -1,0 +1,32 @@
+const paths = {
+  new: "M12 4v16M4 12h16",
+  continue: "M7 4l12 8-12 8Z",
+  load: "M3 19V5h7l3 3h8v4M3 19l3-8h16l-3 8Z",
+  options: "M4 7h3m4 0h9M4 17h9m4 0h3M7 5h4v4H7zM13 15h4v4h-4z",
+  close: "M6 6l12 12M6 18L18 6",
+  back: "M19 12H5m7-7-7 7 7 7",
+  menu: "M4 6h16M4 12h16M4 18h16",
+  pause: "M8 5v14M16 5v14",
+  wood: "M3 14 14 3q8 0 7 7L10 21M3 14c5-4 12 6 6 7-5 1-9-5-6-7ZM6 17l1 1M9 10l5-4m-1 8 5-5",
+  stone: "M2 16l4-9 10-3 6 10-4 5H6Zm4-9 6 5 10 2m-10-2-2 7",
+  food: "M12 9c-9-6-12 6-5 11 2 2 4 0 5 0s3 2 5 0c7-6 3-17-5-11Zm0 0L10 3m2 4q1-6 7-5-1 5-7 5ZM8 12l-1 2",
+  gather: "M4 20 17 4l2 2L6 22ZM11 5q-4 0-8 7l7 1 4-5m3 2 4 4-3 3-4-4",
+  build: "M13 7 3 19l3 3 10-12M10 6q6-7 10 0l2 3-3 3-4-5-3 2Z",
+  people: "M12 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM2 20q0-6 6-6t6 6ZM16 5a4 4 0 0 1 0 8m1 2q5 0 5 5h-5",
+  events: "M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1ZM12 6v14",
+  center: "M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0ZM12 1v6m0 10v6M1 12h6m10 0h6M12 12h.2",
+  hut: "M2 11 12 3l10 8M5 10v11h14V10m-9 11v-7h4v7",
+  fire: "M12 22c-9-1-11-8-6-14l2 4q5-5 3-10 15 11 6 18l-5 2Zm0 0q-5-2 0-8 5 6 0 8Z",
+  store: "M3 21V8l9-5 9 5v13ZM7 21V11h10v10M7 11l10 10M7 21l10-10",
+  field: "M12 21V10q1-7 9-7 0 8-9 8Zm0 4q-9 0-9-9 9 0 9 9ZM5 21h14",
+  save: "M4 3h13l4 4v14H3V3ZM8 3v6h8V3M7 21v-7h10v7",
+  export: "M12 16V3m-5 5 5-5 5 5M3 15v6h18v-6",
+  import: "M12 3v13m-5-5 5 5 5-5M3 15v6h18v-6",
+  delete: "M4 6h16M6 6l1 15h10l1-15M9 6V3h6v3m-5 4v7m4-7v7",
+  sun: "M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0ZM12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2",
+  moon: "M20 15Q9 17 9 3a9 9 0 1 0 11 12Z",
+  guide: "M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM9 9a3 3 0 1 1 4 3q-1 1-1 2m0 3h.1",
+}
+export type Icon = keyof typeof paths
+export const icon = (name: Icon) =>
+  `<svg aria-hidden="true" class="i ${name}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[name]}"/></svg>`

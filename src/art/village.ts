@@ -1,0 +1,265 @@
+import { growth, plans } from "../sim/content"
+import type { Person, Site } from "../sim/model"
+import { box, type Ctx, dice, light, line, oval, shade, shape, stamp, tile } from "./brush"
+import { bush } from "./nature"
+export function fence(c: Ctx, x: number, y: number, n: number) {
+  for (let i = 0; i < 2; i++) {
+    line(c, "#875533", 6, x, y - 6 - i * 10, x + n * 26, y - 6 - i * 10)
+    line(c, "#deb172", 3, x, y - 8 - i * 10, x + n * 26, y - 8 - i * 10)
+  }
+  for (let i = 0; i <= n; i++) {
+    box(c, "#965736", x + i * 26 - 3, y - 24, 7, 26)
+    box(c, "#c38b51", x + i * 26 - 3, y - 24, 4, 25)
+    box(c, "#ebc07a", x + i * 26 - 3, y - 25, 7, 4)
+    oval(c, "#7c503e", x + i * 26, y - 15, 1, 1)
+  }
+}
+function windowPane(c: Ctx, x: number, y: number) {
+  box(c, "#693e2b", x - 11, y - 13, 22, 25, 3)
+  box(c, "#ffcb71", x - 8, y - 10, 16, 19, 2)
+  line(c, "#92543a", 2, x, y - 10, x, y + 9)
+  line(c, "#92543a", 2, x - 9, y, x + 8, y)
+  box(c, "#e6ae6e", x - 13, y + 10, 26, 4)
+}
+function cottage(c: Ctx, store: boolean) {
+  const r = dice(773)
+  shade(c, 71, 22)
+  box(c, "#694633", -56, -57, 112, 60, 4)
+  for (let i = 0; i < 7; i++) {
+    box(c, store ? "#bd8050" : "#eec78c", -53, -55 + i * 7, 106, 7)
+    line(c, store ? "#915439" : "#dbab72", 1, -52, -48 + i * 7, 52, -48 + i * 7)
+  }
+  for (let i = -1; i <= 1; i += 2) {
+    box(c, "#865131", i * 51 - 4, -55, 8, 50)
+    line(c, "#b67a44", 2, i * 51 - 3, -48, i * 51 - 3, -7)
+  }
+  for (let i = 0; i < 10; i++) box(c, i % 3 ? "#948774" : "#b09a7e", -55 + i * 11, -5, 10, 7, 2)
+  if (store) {
+    box(c, "#6a432f", -27, -43, 54, 46)
+    for (let i = 0; i < 8; i++) box(c, "#a8633c", -24 + 6 * i, -39, 5, 39)
+    for (const i of [-1, 1]) {
+      line(c, "#dc9e60", 4, i * 22, -37, i * 2, -2)
+      line(c, "#d58f56", 4, i * 2, -37, i * 22, -2)
+    }
+  } else {
+    box(c, "#673c29", -14, -39, 28, 40, 9)
+    box(c, "#a66135", -11, -36, 22, 37, 8)
+    for (let i = 0; i < 4; i++) line(c, "#904a27", 1, -8 + i * 5, -31, -8 + i * 5, -1)
+    oval(c, "#ffdc84", 6, -15, 2, 2)
+    box(c, "#bb8761", -16, -1, 32, 5)
+    box(c, "#daad7e", -19, 4, 38, 5)
+  }
+  for (const i of [-1, 1]) windowPane(c, i * 36, -24)
+  // Tiled roof and ridge.
+  shape(c, "#6d4031", -68, -45, -41, -98, 38, -98, 68, -45, 60, -38, -60, -38)
+  for (let i = 0; i < 6; i++) {
+    const w = 43 + i * 4
+    const n = 8 + i
+    for (let j = 0; j < n; j++) {
+      const x = -w + (j * w * 2) / n,
+        y = -96 + 8 * i,
+        h = 10 + r() * 3
+      box(c, store ? "#495951" : "#8c4131", x - 2, y, (w * 2) / n + 4, h + 2, 4)
+      box(
+        c,
+        (store ? ["#6a8980", "#739388", "#60827b"] : ["#c45b39", "#d87446", "#de804b", "#cc6540"])[
+          Math.floor(r() * (store ? 3 : 4))
+        ],
+        x - 2,
+        y,
+        (w * 2) / n + 3,
+        h,
+        4,
+      )
+      line(c, store ? "#a1b59a" : "#eb9358", 1, x, y + 3, x, y + h - 3)
+    }
+  }
+  line(c, "#7a432b", 7, -42, -95, 42, -95)
+  line(c, "#eca663", 3, -42, -97, 42, -97)
+  for (const k of [-1, 1]) line(c, "#9b4e2d", 4, k * 42, -94, k * 66, -46)
+  box(c, "#b67a55", 21, -114, 15, 34)
+  for (let i = 0; i < 5; i++) line(c, "#92573e", 1, 21, -111 + i * 6, 36, -111 + i * 6)
+  box(c, "#88523f", 18, -117, 21, 6)
+  box(c, "#db9864", 18, -118, 21, 3)
+  shape(c, "#91522d", -28, -47, 0, -78, 28, -47)
+  shape(c, "#f1cb8d", -25, -47, 0, -71, 25, -47)
+  line(c, "#653f2d", 7, -29, -45, 0, -76, 29, -45)
+  line(c, "#f8b86f", 3, -29, -48, 0, -79, 29, -48)
+  oval(c, "#804b2b", 0, -57, 7, 7)
+  oval(c, "#ffd678", 0, -57, 5, 5)
+  line(c, "#85472c", 1.6, 0, -62, 0, -52)
+  line(c, "#85472c", 1.6, -5, -57, 5, -57)
+  for (const k of [-1, 1]) {
+    c.save()
+    c.translate(k * 52, 6)
+    c.scale(0.66, 0.65)
+    bush(c, 8, false)
+    c.restore()
+  }
+}
+export function smoke(c: Ctx, x: number, y: number, t: number) {
+  for (let i = 0; i < 7; i++) {
+    const a = (t * 0.24 + i / 7) % 1
+    oval(
+      c,
+      "rgba(255,249,220," + 0.34 * (1 - a) + ")",
+      x + Math.sin(a * 7 + t * 0.7) * 6 + a * 24,
+      y - a * 66,
+      4 + 10 * a,
+      5 + 8 * a,
+    )
+  }
+}
+export function pile(c: Ctx) {
+  shade(c, 29, 9)
+  for (let i = 0; i < 3; i++) {
+    const x = -21 + (i === 2 ? 6 : i * 11),
+      y = -5 - (i === 2 ? 9 : 0)
+    line(c, "#755136", 12, x, y, x + 18, y - 8)
+    line(c, "#b5783c", 8, x, y - 1, x + 18, y - 9)
+    line(c, "#de9d59", 2, x, y - 4, x + 18, y - 12)
+    oval(c, "#f4cd8a", x, y, 5, 5)
+    oval(c, "#c98e53", x, y, 3, 3)
+  }
+  box(c, "#96613a", 7, -16, 20, 20)
+  box(c, "#d19954", 8, -15, 18, 16)
+  line(c, "#af733c", 2, 9, -14, 24, 0)
+  line(c, "#f1bc72", 2, 9, 0, 24, -14)
+  box(c, "#f6c880", 6, -18, 22, 4)
+}
+export function building(c: Ctx, b: Site, t: number, dark: number) {
+  const spec = plans[b.kind],
+    w = spec.w * tile,
+    h = spec.h * tile
+  if (!b.finished) {
+    box(c, "#e8c99469", -w / 2, -h, w, h, 7)
+    c.strokeStyle = "#ffefbe"
+    c.lineWidth = 2
+    c.setLineDash([6, 4])
+    c.stroke()
+    c.setLineDash([])
+    for (const sign of [-1, 1]) {
+      box(
+        c,
+        "#996039",
+        sign * (w / 2 - 4) - 3,
+        -23 - (b.work / spec.time) * 24,
+        6,
+        24 + (b.work / spec.time) * 24,
+      )
+      fence(c, -w / 2 + 4, -h + 13, Math.floor(w / 26))
+    }
+    if (b.delivered.stone + b.delivered.wood) pile(c)
+    box(c, "#5d503b", -22, -h * 0.5 - 3, 44, 6, 3)
+    box(
+      c,
+      "#ffdb85",
+      -21,
+      -h * 0.5 - 2,
+      42 *
+        ((b.work / spec.time) * 0.5 +
+          ((b.delivered.wood + b.delivered.stone) / (spec.wood + spec.stone)) * 0.5),
+      4,
+    )
+    return
+  }
+  if (b.kind === "fire") {
+    c.translate(0, -21)
+    shade(c, 25, 13)
+    for (let i = 0; i < 11; i++)
+      oval(c, i % 2 ? "#766b5b" : "#999086", Math.cos(i * 0.57) * 19, Math.sin(i * 0.57) * 10, 6, 5)
+    line(c, "#83512f", 6, -13, -10, 11, 4)
+    line(c, "#90482a", 7, 13, -10, -11, 4)
+    light(c, "#ffb32f92", 0, -10, 42 + dark * 35)
+    for (let i = 0; i < 5; i++) {
+      const a = Math.sin(t * 7 + i * 2)
+      oval(c, i > 2 ? "#ffeb79" : "#ff922b", i * 4 - 9, -10, 5, 10 + 5 * a, a * 0.26)
+    }
+    smoke(c, 0, -24, t)
+  } else if (b.kind === "field") {
+    box(c, "#96613a", -w / 2, -h, w, h, 8)
+    for (let i = 0; i < 6; i++) {
+      const y = -h + 10 + 17 * i
+      line(c, "#754a30", 12, -w / 2 + 7, y, w / 2 - 7, y)
+      line(c, "#c98c50", 8, -w / 2 + 7, y - 3, w / 2 - 7, y - 3)
+      if (b.crop === "grow" || b.crop === "ripe")
+        for (let j = 0; j < 10; j++) {
+          const x = -70 + j * 15,
+            k = b.growth / growth
+          for (const sign of [-1, 1])
+            oval(
+              c,
+              k > 0.85 ? "#f4ce58" : sign === 1 ? "#67994b" : "#91bd4f",
+              x + sign * 3,
+              y - 5,
+              3,
+              4 + k * 6,
+              sign * 0.59,
+            )
+        }
+    }
+    fence(c, -78, -h + 3, 6)
+  } else {
+    stamp(c, b.kind, (a) => cottage(a, b.kind === "store"))
+    smoke(c, 28, -119, t)
+    for (const sign of [-1, 1]) {
+      c.save()
+      c.globalAlpha = dark
+      light(c, "#ffc252e0", sign * 36, -24, 34)
+      c.restore()
+    }
+  }
+}
+const colors = ["#c95c3d", "#398688", "#6370a0", "#ec9c38", "#975276", "#417555"]
+export function person(c: Ctx, p: Person, t: number) {
+  const walking = !!p.job?.route.length,
+    working = p.job && !walking && p.job.action !== "walk"
+  const swing = Math.sin(t * (walking ? 10 : 5)),
+    rest = p.rest > 0
+  shade(c, 16, 5)
+  c.translate(0, (rest ? 7 : 0) - Math.abs(swing) * (walking ? 3 : 0.8))
+  const shirt = colors[p.look % 6],
+    hair = ["#583929", "#8b4e29", "#b66432", "#4b3732"][p.look % 4]
+  const skin = ["#ffc58d", "#df9461", "#f6b27a", "#b97854"][Math.floor(p.look / 3)]
+  const dir = p.job?.route[0]
+  if (dir && dir.x < p.x) c.scale(-1, 1)
+  for (const sign of [-1, 1]) {
+    const x = sign * 5 + sign * (walking ? swing * 3 : 0)
+    box(c, "#444a4a", x - 3, -14, 6, 12, 2)
+    box(c, "#6b4230", x - 4, -6 - (walking ? Math.max(0, sign * swing) * 4 : 0), 9, 7, 3)
+  }
+  box(c, "#884323", -10, -27, 20, 18, 6)
+  box(c, shirt, -10, -28, 20, 16, 6)
+  box(c, "#f2d58f", -10, -15, 20, 3)
+  for (const sign of [-1, 1]) {
+    const y = -16 + (working ? 5 * swing : walking ? sign * 3 * swing : 0)
+    line(c, shirt, 6, sign * 8, -23, sign * 12, y)
+    oval(c, skin, sign * 12, y, 3.2, 3.6)
+    if (working && sign === 1 && p.job?.action === "collect") {
+      line(c, "#784a34", 3, 10, y + 5, 20, y - 12)
+      shape(c, "#a5bac1", 18, y - 15, 27, y - 12, 24, y - 5, 17, y - 11)
+    }
+  }
+  line(c, "#ffe29b", 4, -8, -25, 0, -21, 9, -25)
+  oval(c, hair, -1, -35, 15, 14)
+  oval(c, skin, 1, -32, 12.5, 10)
+  oval(c, skin, -11, -31, 3, 3)
+  for (let i = 0; i < 6; i++) oval(c, hair, -12 + 4 * i, -39 + Math.cos(i) * 2, 4.6, 5.6)
+  for (const i of [-1, 1]) {
+    oval(c, "#d87a59", 2 + i * 8, -29, 2.4, 1.3)
+    oval(c, "#493528", 2 + i * 5.2, -32, 1.35, rest ? 0.45 : 2)
+  }
+  if (p.look % 3 !== 1) {
+    oval(c, "#bd7837", 0, -43, 18.5, 5)
+    oval(c, "#f1b94e", 0, -45, 19, 5)
+    box(c, "#ffcf6d", -11, -55, 22, 11, 6)
+    box(c, shirt, -11, -48, 22, 3)
+  } else oval(c, hair, -7, -47, 7, 7)
+  if (p.bag.wood + p.bag.food + p.bag.stone) {
+    c.save()
+    c.translate(4, -9)
+    c.scale(0.43, 0.43)
+    pile(c)
+    c.restore()
+  }
+}
