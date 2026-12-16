@@ -795,3 +795,11 @@ Al finalizar, explicar brevemente:
 La prioridad absoluta es conseguir una primera experiencia jugable, coherente, agradable y visualmente acogedora, sobre la que podamos seguir construyendo Ne.
 
 Recordar siempre que el mundo y sus habitantes son los protagonistas. La interfaz, la tecnología y los sistemas de gestión existen para permitir al jugador disfrutar de ellos.
+
+## 18. Consolidación v0.1.1
+
+Se mantiene el ciclo jugable del apartado 14. Las nuevas partidas usan el generador 2 y las antiguas conservan el original. La diversidad inicial se obtiene variando orillas y recursos alrededor de un claro viable. La hidrografía completa se reserva para una actualización específica.
+
+El jugador puede filtrar el contenido de cada almacén y encargar o cancelar demoliciones. Los residentes llevan los materiales directamente a las obras cercanas cuando resulta conveniente. Una vivienda admite dos personas y reserva espacio para seis alimentos por residente. Cada adulto necesita dos al día. La parcela produce diez tras dos días de crecimiento y el trabajo de cosecha, con dos viajes de hasta cinco unidades. Las bayas sostienen el arranque. La vivienda, el descanso y la comida generan trayectos autónomos visibles.
+
+La crónica recoge fundación, llegadas, construcciones y demoliciones. Los contadores de producción y consumo se guardan por separado. La migración y el comportamiento logístico se detallan en SAVES.md y ARCHITECTURE.md.

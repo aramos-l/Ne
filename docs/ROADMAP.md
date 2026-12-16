@@ -3,6 +3,7 @@
 Hoja de ruta orientativa
 
 - v0.1 — Los primeros habitantes: mundo, recolección, construcción y agricultura.
+- v0.1.1 — Consolidación del inicio, logística, despensas, asignación de vivienda y continuidad de mundos.
 - v0.2 — Un lugar al que llamar hogar: rutinas personales, viviendas, necesidades y ocio.
 - v0.3 — Una comunidad: relaciones, familias, descendencia y generaciones.
 - v0.4 — Los primeros oficios: profesiones, talleres y logística.
@@ -10,6 +11,8 @@ Hoja de ruta orientativa
 - v0.6 — El conocimiento: investigación, inventos y primeras máquinas.
 - v0.7 — La revolución tecnológica: energía, industria y automatización.
 - v0.8 — Más allá del horizonte: expediciones y nuevos asentamientos.
+
+Una actualización de geografía pendiente de planificación abordará relieve, montañas, cuencas, afluentes, lagos conectados, desembocaduras y costas. Requerirá otro identificador de generador, pruebas de continuidad y compatibilidad con los mundos anteriores.
 
 Esta hoja de ruta es orientativa y estará sujeta a cambios según las pruebas de jugabilidad.
 

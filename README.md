@@ -1,6 +1,6 @@
 # Ne
 
-**v0.1 · Los primeros habitantes**
+**v0.1.1 · Los primeros habitantes**
 
 Ne es un juego de construcción y simulación para navegadores de escritorio. Tú eliges dónde levantar la primera cabaña. El fundador busca madera y piedra, las transporta y construye. Cuando hay alojamiento y comida, una segunda persona llega caminando. Puedes observar la actividad del asentamiento, organizar el trabajo y explorar el mundo sin un objetivo final obligatorio.
 
@@ -43,9 +43,17 @@ GitHub Actions ejecuta instalación reproducible, análisis, pruebas y compilaci
 | L | Crónica del asentamiento |
 | Esc o clic derecho | Cancelar herramienta, cerrar panel o abrir el menú |
 
+## Gestión del asentamiento
+
+- Selecciona un árbol, roca o arbusto para ver sus unidades y la tarea. Cada recurso se obtiene en un lote al completar la recolección. El inventario personal admite cinco unidades.
+- Selecciona los alimentos en la barra superior para ver consumo y autonomía. Cada adulto consume dos unidades diarias si dispone de comida. Una parcela tarda dos días en crecer y produce diez unidades. También hay que trabajar la tierra, sembrar, cosechar y transportar. Recoge bayas mientras tanto.
+- Las cabañas admiten dos residentes. Estos llevan provisiones para tres días y vuelven a descansar. Selecciona la cabaña para ver nombres, actividades y despensa.
+- Los almacenes admiten cien unidades en total. Selecciona sus filtros para permitir o rechazar nuevas entregas. Las existencias anteriores siguen disponibles. El depósito inicial sirve de alternativa cuando los almacenes están llenos.
+- Al seleccionar un edificio, pasa el ratón por **Demoler** para consultar la recuperación. Puedes cancelar el desmontaje antes de que termine. La demolición recupera un 75 % por material, redondeado hacia abajo, y deja los bienes almacenados en el terreno hasta su retirada.
+
 ## Guardado y traslado
 
-**Menú → Partidas** permite guardar, cargar, exportar e importar. Cada minuto de partida abierta se actualiza una copia automática. Al ocultarse la página, la simulación se pausa e intenta guardar. Al volver, reanuda con Espacio. No se simula el tiempo durante el cierre.
+Antes de actualizar, exporta una copia si quieres volver a jugar en la v0.1. La v0.1.1 lee el formato antiguo y guarda en el formato 2. **Menú → Partidas** permite guardar, cargar, exportar e importar. Cada minuto de partida abierta se actualiza una copia automática. Al ocultarse la página, la simulación se pausa e intenta guardar. Al volver, reanuda con Espacio. No se simula el tiempo durante el cierre.
 
 IndexedDB pertenece al navegador, perfil y origen. Exporta una copia JSON antes de cambiar de equipo, dirección, perfil o versión de alojamiento. El almacenamiento de archivos abiertos directamente desde disco depende del navegador y puede estar restringido. Para conservar partidas de forma estable, usa siempre el mismo origen web y mantén copias exportadas. [Formato y validación](docs/SAVES.md).
 
@@ -55,7 +63,7 @@ Con autorización del propietario, conecta el repositorio privado desde Vercel o
 
 ## Alcance
 
-La v0.1 está limitada a dos habitantes. Hay praderas, arboledas y ríos. La cámara puede explorar ambas orillas, pero los habitantes todavía no cruzan el agua. La búsqueda de rutas es acotada y los encargos inaccesibles se reintentan. Las estaciones marcan el calendario. Familias, envejecimiento, industrias y automatización avanzada quedan en la [hoja de ruta](docs/ROADMAP.md).
+La v0.1.1 está limitada a dos habitantes. Hay praderas, arboledas y masas de agua. Las partidas de la v0.1 mantienen sus ríos originales. La cámara puede explorar ambas orillas, pero los habitantes todavía no cruzan el agua. La búsqueda de rutas es acotada y los encargos inaccesibles se reintentan. Las estaciones marcan el calendario. Familias, envejecimiento, industrias y automatización avanzada quedan en la [hoja de ruta](docs/ROADMAP.md).
 
 - [Documento maestro](docs/GAME_DESIGN.md)
 - [Arquitectura](docs/ARCHITECTURE.md)

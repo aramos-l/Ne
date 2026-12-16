@@ -113,3 +113,7 @@ Evitar que los atajos interfieran con formularios, menús o campos de texto.
 La interacción debe funcionar correctamente a diferentes resoluciones de escritorio.
 
 La interfaz debe mantener un contraste suficiente, aunque la dirección artística sea suave y acogedora.
+
+## Aplicación en v0.1.1
+
+La cifra de alimentos abre un desglose de existencias, tránsito, consumo y autonomía. Las capacidades y filtros aparecen únicamente al seleccionar su entidad. Las cantidades de materiales recuperables se consultan sobre Demoler. Durante la recolección, una barra en la última capa del mundo sustituye la marca de la tarea. El panel del recurso conserva la cifra exacta de unidades y el porcentaje de trabajo.
