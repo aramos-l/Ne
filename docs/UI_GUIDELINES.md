@@ -117,3 +117,9 @@ La interfaz debe mantener un contraste suficiente, aunque la dirección artísti
 ## Aplicación en v0.1.1
 
 La cifra de alimentos abre un desglose de existencias, tránsito, consumo y autonomía. Las capacidades y filtros aparecen únicamente al seleccionar su entidad. Las cantidades de materiales recuperables se consultan sobre Demoler. Durante la recolección, una barra en la última capa del mundo sustituye la marca de la tarea. El panel del recurso conserva la cifra exacta de unidades y el porcentaje de trabajo.
+
+## Reservas, oficios y crecimiento en v0.1.2
+
+Reservas reúne las tres cantidades y la edición de zonas. El valor cero desactiva la reserva adicional. El resaltado y el identificador de las zonas se ven durante la gestión. Construir agrupa los caminos de tierra, su retirada y el aserradero. Los filtros se muestran desde el plano.
+
+Población muestra el impedimento actual o el tiempo de acogida que falta bajo condiciones favorables. Cada persona tiene cuatro selectores compactos con icono y nombre accesible. Las barras expresan energía disponible en verde y hambre acumulada en naranja, con valor al pasar el puntero. Los puestos se gestionan desde el centro o la ficha de cada habitante.

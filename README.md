@@ -1,8 +1,8 @@
 # Ne
 
-**v0.1.1 · Los primeros habitantes**
+**v0.1.2 · Crecimiento y primeros oficios**
 
-Ne es un juego de construcción y simulación para navegadores de escritorio. Tú eliges dónde levantar la primera cabaña. El fundador busca madera y piedra, las transporta y construye. Cuando hay alojamiento y comida, una segunda persona llega caminando. Puedes observar la actividad del asentamiento, organizar el trabajo y explorar el mundo sin un objetivo final obligatorio.
+Ne es un juego de construcción y simulación para navegadores de escritorio. Tú eliges dónde levantar la primera cabaña. Marcas los árboles que se pueden talar. El fundador consigue materiales, los transporta y construye. Con viviendas, provisiones y cultivos llegan más habitantes a pie. Puedes observar la actividad del asentamiento, organizar el trabajo y explorar el mundo sin un objetivo final obligatorio.
 
 ## Desarrollo
 
@@ -29,10 +29,13 @@ GitHub Actions ejecuta instalación reproducible, análisis, pruebas y compilaci
 ## Primera partida
 
 1. Elige **Nueva partida**. Puedes conservar la semilla sugerida o escribir otra. Prueba con `Valle` para repetir el escenario de las pruebas.
-2. Pulsa **R** para marcar árboles, rocas o arbustos. Arrastra para seleccionar un área. El fundador también recoge comida y los materiales cercanos que faltan para tus planos. Su mochila admite cinco unidades. La pila junto al claro sirve como depósito inicial.
+2. Pulsa **R** para marcar árboles, rocas o arbustos. Arrastra para seleccionar un área. Para automatizar la tala usa **Reservas → Zona de tala** y arrastra sobre un bosque. El fundador busca comida y piedra cercanas. Su mochila admite cinco unidades. La pila junto al claro sirve como depósito inicial.
 3. Pulsa **B** y coloca una cabaña en terreno libre. Selecciona la obra para comprobar las entregas y el avance. Cancelar deja los materiales ya entregados en el terreno. Los habitantes devuelven al depósito lo que llevaban de camino.
 4. Con una cabaña y al menos dos alimentos almacenados puede llegar otro habitante. Una parcela permite sembrar y cosechar de forma recurrente. El almacén pasa a recibir las nuevas entregas. La hoguera ilumina el entorno.
-5. Con **P** puedes priorizar recolección, construcción o cultivo para cada persona. Si desactivas un oficio para todos, el trabajo correspondiente queda pendiente.
+5. Abre **Población** con **P** para consultar las condiciones de llegada y ajustar recolección, construcción, cultivo y transporte. Si desactivas una labor para todos, queda pendiente.
+6. Construye un aserradero y asigna hasta dos personas. Dibuja una zona desde el edificio o vincula una existente en **Reservas**. Desde la ficha personal puedes cambiar de puesto y permitir trabajos secundarios.
+7. En **Reservas** escribe el objetivo de cada recurso y confirma con Intro. Cero desactiva la reserva adicional. Siguen vigentes las obras, las órdenes manuales y el suministro básico de comida. Para madera cuenta el mayor objetivo local o general.
+8. En **Construir** elige el camino de tierra y arrastra sobre suelo libre. Para retirarlo, traza el tramo con **Quitar camino**. Los habitantes ejecutan ambos encargos.
 
 | Control | Acción |
 | --- | --- |
@@ -48,12 +51,12 @@ GitHub Actions ejecuta instalación reproducible, análisis, pruebas y compilaci
 - Selecciona un árbol, roca o arbusto para ver sus unidades y la tarea. Cada recurso se obtiene en un lote al completar la recolección. El inventario personal admite cinco unidades.
 - Selecciona los alimentos en la barra superior para ver consumo y autonomía. Cada adulto consume dos unidades diarias si dispone de comida. Una parcela tarda dos días en crecer y produce diez unidades. También hay que trabajar la tierra, sembrar, cosechar y transportar. Recoge bayas mientras tanto.
 - Las cabañas admiten dos residentes. Estos llevan provisiones para tres días y vuelven a descansar. Selecciona la cabaña para ver nombres, actividades y despensa.
-- Los almacenes admiten cien unidades en total. Selecciona sus filtros para permitir o rechazar nuevas entregas. Las existencias anteriores siguen disponibles. El depósito inicial sirve de alternativa cuando los almacenes están llenos.
+- Los almacenes admiten cien unidades en total. Los filtros se pueden ajustar desde el plano. Las existencias anteriores siguen disponibles. Los porteadores vacían el depósito inicial donde haya sitio. Desaparece una vez vacío y sin reservas. Si una carga queda sin destino, se deja en el suelo para su recuperación.
 - Al seleccionar un edificio, pasa el ratón por **Demoler** para consultar la recuperación. Puedes cancelar el desmontaje antes de que termine. La demolición recupera un 75 % por material, redondeado hacia abajo, y deja los bienes almacenados en el terreno hasta su retirada.
 
 ## Guardado y traslado
 
-Antes de actualizar, exporta una copia si quieres volver a jugar en la v0.1. La v0.1.1 lee el formato antiguo y guarda en el formato 2. **Menú → Partidas** permite guardar, cargar, exportar e importar. Cada minuto de partida abierta se actualiza una copia automática. Al ocultarse la página, la simulación se pausa e intenta guardar. Al volver, reanuda con Espacio. No se simula el tiempo durante el cierre.
+Conserva una copia original para volver a versiones anteriores. Ne v0.1.2 lee los formatos 1, 2 y 3 y guarda en formato 3. La geografía se conserva. Al continuar una partida anterior, marca árboles o dibuja una zona para abastecer tus próximas obras. **Menú → Partidas** permite guardar, cargar, exportar e importar. Cada minuto de partida abierta se actualiza una copia automática. Al ocultarse la página, la simulación se pausa e intenta guardar. Al volver, reanuda con Espacio. No se simula el tiempo durante el cierre.
 
 IndexedDB pertenece al navegador, perfil y origen. Exporta una copia JSON antes de cambiar de equipo, dirección, perfil o versión de alojamiento. El almacenamiento de archivos abiertos directamente desde disco depende del navegador y puede estar restringido. Para conservar partidas de forma estable, usa siempre el mismo origen web y mantén copias exportadas. [Formato y validación](docs/SAVES.md).
 
@@ -63,7 +66,7 @@ Con autorización del propietario, conecta el repositorio privado desde Vercel o
 
 ## Alcance
 
-La v0.1.1 está limitada a dos habitantes. Hay praderas, arboledas y masas de agua. Las partidas de la v0.1 mantienen sus ríos originales. La cámara puede explorar ambas orillas, pero los habitantes todavía no cruzan el agua. La búsqueda de rutas es acotada y los encargos inaccesibles se reintentan. Las estaciones marcan el calendario. Familias, envejecimiento, industrias y automatización avanzada quedan en la [hoja de ruta](docs/ROADMAP.md).
+El crecimiento depende de las condiciones del asentamiento, sin un tope fijo de población. Se ha probado un asentamiento de diez habitantes. Las nuevas semillas tienen lagos, ríos, afluentes y costas. El agua es estática. La cámara puede explorar ambas orillas, pero los habitantes todavía no cruzan el agua. La búsqueda de rutas es acotada y los encargos inaccesibles se reintentan. Las estaciones marcan el calendario. Familias, envejecimiento, industrias y automatización avanzada quedan en la [hoja de ruta](docs/ROADMAP.md).
 
 - [Documento maestro](docs/GAME_DESIGN.md)
 - [Arquitectura](docs/ARCHITECTURE.md)

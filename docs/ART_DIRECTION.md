@@ -84,3 +84,9 @@ Los sprites, pinceles de terreno, personajes y edificios se dibujan mediante có
 ## Almacenes y rutinas en v0.1.1
 
 El almacén es un cobertizo abierto con cubierta baja verde, postes, cajas, sacos y troncos. La cabaña conserva el tejado cálido y la luz de las ventanas. Las cargas se distinguen en manos del habitante. Una señal de sueño sobre la vivienda aparece solo durante el descanso interior.
+
+## Paisaje y oficio en v0.1.2
+
+El mar utiliza azules más profundos y una franja de arena más ancha que las riberas. Los árboles jóvenes conservan la variedad visual local a menor escala. Los caminos enlazan sus centros ligeramente desplazados mediante una base de tierra y otra de arena con motas irregulares.
+
+El aserradero tiene cubierta inclinada de madera cálida, postes abiertos, banco, sierra, hacha y troncos. El material preparado se apila en la salida según las existencias. Los almacenes mantienen el tejado verde y los símbolos de los materiales admitidos a partir del 85 % de zoom, también sobre el plano.

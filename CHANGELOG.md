@@ -1,5 +1,16 @@
 # Cambios de Ne
 
+## 0.1.2 · Crecimiento y primeros oficios
+
+- El generador 3 conecta lagos, afluentes y cauces con regiones costeras. Las partidas existentes mantienen el generador 1 o 2.
+- Llegadas sucesivas a pie según plazas, comida, actividad agrícola, bienestar e infraestructura. Población muestra el motivo de espera.
+- Filtros e indicadores desde el plano del almacén. Retirada física del contenido del depósito provisional antes de eliminarlo.
+- Aserradero con dos puestos, tala y preparación al 150 %, salida de diez unidades y entrega directa. La preparación manual sigue disponible.
+- Zonas de tala editables y objetivos individuales por recurso. Las obras ya no autorizan por sí solas la tala de árboles cercanos.
+- Transporte como cuarta prioridad, trabajos secundarios opcionales, barras de necesidades y destinos de trabajo.
+- Regeneración por tiempo simulado, árboles jóvenes y adultos, construcción y retirada de caminos con bonificación de movimiento.
+- Guardado 3 con migración desde los formatos 1 y 2. Las versiones anteriores requieren las copias originales.
+
 ## 0.1.1 · Consolidación
 
 - Generador 2 para partidas nuevas con orillas continuas y claros que varían según la semilla. Los mundos anteriores mantienen el generador 1.
