@@ -1,5 +1,15 @@
 # Cambios de Ne
 
+## 0.2.0 · Un lugar al que llamar hogar
+
+- Los habitantes eligen sus tareas. Desaparecen las prioridades individuales y el permiso de trabajos secundarios. La asignación de puestos sigue en manos del jugador.
+- Jornadas flexibles, regreso al refugio, cenas, paseos por la orilla, visitas a la hoguera y conversaciones con familiaridad compartida. Las fichas muestran bienestar, rasgos y habilidades que mejoran con la práctica.
+- Mantener en reserva distingue existencias, meta y estado. Los avisos de accesibilidad, personal, zonas y almacenamiento ofrecen acciones contextuales.
+- La tala deja claros permanentes. Reforestar crea encargos físicos y los nuevos árboles maduran en tres años. Las bayas conservan su rebrote.
+- El cultivo crece en 42 horas del juego. La cosecha tiene duración, avance visible y trabajo recuperable. Se mantienen los diez alimentos por parcela y dos por persona al día.
+- Refugios de paja y madera, aserraderos abiertos, carteles de admisión desde el plano y existencias visibles en los cobertizos.
+- Partidas de formato 4 con migración desde 1, 2 y 3. Se mantiene la geografía. Las versiones anteriores requieren su copia original.
+
 ## 0.1.2 · Crecimiento y primeros oficios
 
 - El generador 3 conecta lagos, afluentes y cauces con regiones costeras. Las partidas existentes mantienen el generador 1 o 2.

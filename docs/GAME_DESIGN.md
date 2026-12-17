@@ -815,3 +815,28 @@ El aserradero cuesta doce unidades de madera y cuatro de piedra. Hasta dos perso
 La reserva general y las de cada aserradero se coordinan por el máximo solicitado. Los objetivos adicionales se desactivan con cero. Se mantienen los encargos manuales, los materiales pendientes de obra y una reserva básica de alimento de un día, con un mínimo de tres unidades. El profesional atiende primero su oficio si tiene la recolección habilitada. Los demás trabajos dependen de sus prioridades y del permiso de trabajos secundarios. Comer, dormir, abastecer la despensa y terminar de colocar la propia carga siguen siendo autónomos.
 
 Los caminos de tierra cuestan cuatro segundos de trabajo por casilla, sin materiales, tanto al construir como al retirar. El desplazamiento recibe un factor de 1,25 al entrar en una casilla terminada. Los caminos dejan de funcionar al terminar la retirada.
+
+## 20. Un lugar al que llamar hogar · v0.2
+
+Estas reglas sustituyen las prioridades personales, el rebrote de árboles y los tiempos agrícolas de las versiones anteriores. El jugador orienta el asentamiento mediante planos, zonas, designaciones, reservas y puestos de trabajo. Los habitantes deciden cómo organizar su día. Toda actuación sobre el terreno exige presencia física.
+
+### Jornada y decisiones
+
+El día de referencia comienza a las 06:00. Tras desayunar y aprovisionarse, se trabaja de 08:00 a 12:00 y de 13:00 a 17:00. La tarde se dedica a la vida doméstica y al ocio. El sueño habitual abarca de 22:00 a 06:00. Los horarios individuales varían unos minutos. Los trayectos pueden empezar antes y una tarea casi terminada puede alargarse. Se reservan los materiales solo mientras hay un encargo activo. Al cambiar de actividad se conserva el avance en el mundo.
+
+Las necesidades personales y la escasez de comida pueden alterar el plan. El leñador atiende de preferencia su zona y la reforestación. Cuando todos tienen oficio, alternan también las tareas esenciales. El resto del trabajo se elige según urgencia, distancia, aptitud y tiempo desde la última labor de esa categoría. Una persona libre puede colaborar en cualquier labor. Las rutas fallidas dejan disponibles los demás trabajos.
+
+El estado de cada reserva distingue desactivación, espera, producción, cobertura y bloqueo. Las obras y la alimentación básica siguen generando demanda con el objetivo a cero. Dormir, terminar otra tarea y esperar una entrega son situaciones normales. Si la única fuente está al otro lado de un río, una alerta debe indicar el problema de acceso. Un árbol marcado al alcance permite volver a trabajar y retira el aviso de falta de zona.
+
+### Personas y hogar
+
+- La laboriosidad cambia la extensión de la jornada. La vitalidad influye en el despertar y el gasto de energía. La responsabilidad modifica la anticipación y la decisión de terminar un encargo. La curiosidad orienta la exploración y la recolección. La sociabilidad influye en los encuentros, su duración y el valor de la compañía.
+- La experiencia en madera, recolección, construcción, agricultura y manipulación de cargas mejora con el tiempo efectivo de trabajo. Su ventaja máxima es del 22 %. El oficio de leñador conserva su factor de 1,5 en tala y preparación especializada. Viajar no otorga experiencia.
+- En tiempo libre se puede pasear, ir a la orilla, visitar la hoguera, volver al refugio o conversar. Dos personas cercanas comparten una conversación y acumulan familiaridad al completarla. El bienestar refleja hambre, energía, vivienda, ocio, trato social y esfuerzo reciente. Es una medida informativa.
+- El refugio tiene dos plazas y tres días de despensa por residente. Hay una sola reposición simultánea por hogar. Comer antes de agotar una ración conserva la saciedad sobrante. El consumo de referencia sigue siendo de dos unidades por día y persona.
+
+### Bosque y alimentación
+
+La tala deja el terreno despejado indefinidamente. Los arbustos sí rebrotan. Reforestar encarga una plantación por clic o una retícula espaciada cada dos casillas sobre un área de hasta 16 × 16. Se evitan caminos, huellas, agua, recursos, rutas ocupadas y cierres de paso. Se asume que hay semillas locales. Plantar requiere doce unidades de trabajo y se puede cancelar antes de terminar. La semilla brota al 10 % del ciclo y se convierte en árbol joven al 40 %. La madurez llega a los tres años, 48 días del juego. Solo los adultos entran en la tala automática. Cortar manualmente un árbol joven da dos unidades frente a cinco del adulto. Para obtener más madera a corto plazo se pueden autorizar nuevos bosques.
+
+Una parcela de seis casillas pasa por preparación, siembra, 42 horas de crecimiento y cosecha. La siega requiere cuatro unidades de trabajo por casilla más 1,6 por alimento, cuarenta en total. A rendimiento inicial son unos veinte segundos simulados de trabajo efectivo. Al terminar aparecen diez alimentos, cinco en la mochila y cinco en la parcela. Hace falta espacio para evacuar cada lote. El ciclo deja margen para las pausas y los dos viajes. Cinco parcelas cercanas, un almacén y despensas han sostenido a diez adultos en la prueba de Valle. La distancia y la disponibilidad de manos pueden alterar ese equilibrio.

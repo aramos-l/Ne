@@ -6,19 +6,22 @@ El cliente estático usa TypeScript, Vite, Phaser 3 en modo Canvas y HTML/CSS. P
 
 El reloj avanza a pasos fijos de 100 ms simulados. El estado serializable contiene semilla, reloj, contadores de identidad, habitantes, designaciones, obras e inventarios. El terreno base se calcula en coordenadas globales por semilla. Los chunks son cachés descartables. Una lista de cambios por coordenada mantiene la extracción al volver a visitar una zona.
 
-El planificador asigna trabajo por prioridad. Cada habitante conserva su encargo y carga. Las asignaciones activas reservan la extracción, el transporte y el trabajo de obra. Las rutas se calculan al aceptar o recuperar una tarea. Se llega hasta una casilla vecina antes de trabajar. Los planos sólidos se incorporan a la navegación desde su colocación. La entrega de materiales precede al avance de obra. Al cancelar, el material entregado queda físicamente disponible en el lugar y el que viaja vuelve al depósito.
+Cada habitante valora las tareas disponibles al quedar libre. Cada habitante conserva su encargo y carga. Las asignaciones activas reservan la extracción, el transporte y el trabajo de obra. Las rutas se calculan al aceptar o recuperar una tarea. Se llega hasta una casilla vecina antes de trabajar. Los planos sólidos se incorporan a la navegación desde su colocación. La entrega de materiales precede al avance de obra. Al cancelar, el material entregado queda físicamente disponible en el lugar y el que viaja vuelve al depósito.
 
 ## Persistencia y evolución
 
 IndexedDB guarda instantáneas versionadas. El archivo JSON comparte el mismo contrato. Una única puerta de validación y migración precede a la restauración. Las importaciones reciben un espacio propio. El renderizado, la caché de terreno y los controles transitorios quedan fuera de las partidas. Los servicios externos no participan en el juego.
 
-## Módulos de la v0.1.2
+## Módulos de la v0.2
 
 | Ruta | Responsabilidad |
 | --- | --- |
 | `src/main.ts` | Escena, reloj de fotogramas, textura Canvas y ajuste de tamaño en Phaser |
 | `src/sim/content.ts` | Costes, rendimientos, ritmos y catálogo |
 | `src/sim/model.ts` | Esquemas Zod y tipos persistentes |
+| `src/sim/life.ts` | Perfil determinista, jornada, necesidades, aprendizaje y orden de trabajos |
+| `src/sim/leisure.ts` | Destinos de ocio, encuentros entre dos habitantes y familiaridad |
+| `src/sim/diagnostics.ts` | Estado de producción y causas de bloqueo derivadas del mundo |
 | `src/sim/production.ts` | Centros, puestos, reservas objetivo y lotes pendientes |
 | `src/sim/land.ts` | Rebrotes, maduración y tramos de caminos |
 | `src/sim/noise.ts`, `basins.ts` | Hash, ruido continuo y geometría de cuencas |
@@ -34,7 +37,7 @@ El tiempo de cada fotograma alimenta un acumulador limitado a 250 ms para evitar
 
 La extracción reserva una coordenada mediante su identificador de encargo. Una obra admite una sola asignación activa. Al reservar una carga, otras personas descuentan esa cantidad del saldo utilizable del depósito. La retirada física ocurre al llegar. La entrega mueve el contenido de la mochila al plano. Cada unidad tiene una sola ubicación.
 
-La colocación comprueba terreno, objetos, rutas activas, accesos a almacenes y conectividad de la zona circundante. El cálculo de una ruta tiene un presupuesto de 2400 expansiones. Los intentos fallidos de extracción se apartan hasta un cambio en el terreno o un nuevo intento periódico. Para piedra y bayas se buscan recursos a catorce casillas por eje del origen. Para madera se exploran únicamente las zonas autorizadas. Fuera de él, se pueden marcar recursos accesibles manualmente.
+La colocación comprueba terreno, objetos, rutas activas, accesos a almacenes y conectividad de la zona circundante. El cálculo de una ruta tiene un presupuesto de 2400 expansiones. Los intentos fallidos de extracción se apartan hasta un cambio en el terreno o un nuevo intento periódico. Para piedra y bayas se buscan recursos a catorce casillas por eje del origen. Para madera se exploran únicamente las zonas autorizadas. Fuera de esas zonas, se pueden marcar recursos accesibles manualmente.
 
 Las pruebas de integración de la simulación comparan la partida continua con la restaurada. Para la revisión gráfica, comprueba el menú, el fundador, la selección por área, los planos y sus entregas, el paso de la noche, los edificios terminados y el guardado en un navegador de escritorio.
 
@@ -44,11 +47,11 @@ La v0.1 repetía el eje del río cada 42 casillas y usaba una distribución inic
 
 ## Logística y vida doméstica
 
-Cada tarea identifica origen, destino, material y cantidad. Las reservas se deducen de las tareas vivas. Los viajes de retirada descuentan disponibilidad en origen y las descargas reservan espacio en destino. Cambiar un filtro libera entregas incompatibles y mantiene la carga en la mochila. La entrega directa compara rutas al plano y al depósito con la prioridad de transporte. El excedente vuelve a planificarse. Los transportes pendientes de una demolición liberan sus reservas, las personas conservan su carga y la huella continúa bloqueada hasta terminar. Entonces queda una pila accesible con los materiales recuperados y el inventario íntegro.
+Cada tarea identifica origen, destino, material y cantidad. Las reservas se deducen de las tareas vivas. Los viajes de retirada descuentan disponibilidad en origen y las descargas reservan espacio en destino. Cambiar un filtro libera entregas incompatibles y mantiene la carga en la mochila. La entrega directa compara rutas al plano y al depósito y favorece la obra si el desvío es razonable. El excedente vuelve a planificarse. Los transportes pendientes de una demolición liberan sus reservas, las personas conservan su carga y la huella continúa bloqueada hasta terminar. Entonces queda una pila accesible con los materiales recuperados y el inventario íntegro.
 
 La vivienda se referencia por ID. Los residentes reservan una sola reposición simultánea por hogar. La comida pasa físicamente del origen a la mochila y de esta a la despensa. Cada comida descuenta una unidad. La autonomía incluye existencias, cosecha ya recogida, despensas y cargas en tránsito, sin producción futura. Es una estimación que presupone acceso a esas reservas.
 
-La decisión de volver estima la duración del viaje con distancia Manhattan y velocidad según la carga. El recorrido real usa A*. Los trabajos largos comprobados cada segundo pueden interrumpirse. El avance de recolección, obra y desmontaje reside en la orden o edificio. Al regresar se elige de nuevo el encargo según las prioridades vigentes. El descanso interior se representa al llegar al borde de la vivienda. No hay navegación interior.
+La decisión de volver estima la duración del viaje con distancia Manhattan y velocidad según la carga. El recorrido real usa A*. Los trabajos largos comprobados cada segundo pueden interrumpirse. El avance de recolección, obra y desmontaje reside en la orden o edificio. Al regresar se elige de nuevo el encargo según la situación de la comunidad y de la persona. El descanso interior se representa al llegar al borde de la vivienda. No hay navegación interior.
 
 ## Cuencas y terreno en el generador 3
 
@@ -59,13 +62,29 @@ El modelo produce cuencas estilizadas. A gran distancia puede apreciarse la orie
 ## Producción, transporte y suelo
 
 - Los puestos se derivan de la referencia al centro en cada persona. El catálogo define oficio, puestos, tareas compatibles, factor de velocidad y capacidad. Al ordenar la demolición se liberan los puestos y se retiran las zonas de ese centro. Si se cancela, hay que volver a asignarlos.
-- La demanda descuenta existencias, transporte, troncos, órdenes abiertas y, para la reserva adicional de comida, cosechas previstas. Las obras pendientes aumentan la demanda. No se suman los objetivos de varios centros. Las órdenes automáticas trabajan por lotes y pueden superar ligeramente la meta. Los cultivos continúan independientemente del objetivo de bayas y esperan espacio para retirar la cosecha.
+- La demanda descuenta existencias, transporte, troncos, órdenes automáticas y manuales en curso y, para la reserva adicional de comida, cosechas previstas. Las obras pendientes aumentan la demanda. No se suman los objetivos de varios centros. Las órdenes automáticas trabajan por lotes y pueden superar ligeramente la meta. Los cultivos continúan independientemente del objetivo de bayas y esperan espacio para retirar la cosecha.
 - El árbol pasa a troncos en una mochila, luego a madera preparada en la misma mochila o en la salida del centro. Las retiradas reservan una cantidad de esa salida. El contenido almacenado se recupera íntegro al desmontar el centro, aparte del porcentaje de materiales de la obra. El contador de producción no forma parte del inventario.
 - El depósito provisional se identifica por ID. Los almacenes con espacio y filtro compatible se eligen primero. El depósito permanece hasta que hay un almacén operativo, no quedan existencias ni encargos de origen o destino. Las pilas de recuperación sirven como origen de carga.
-- Las zonas se redibujan como rectángulos de hasta 64 × 64 casillas. La búsqueda descarta coordenadas ya reservadas y comprueba acceso. A* pondera el coste de los caminos y reduce la heurística según la velocidad máxima. La regeneración revisa fechas de simulación cada diez segundos y aplaza un día cualquier intento que pudiera bloquear rutas, edificios, personas, depósitos o caminos.
+- Las zonas se redibujan como rectángulos de hasta 64 × 64 casillas. La búsqueda descarta coordenadas ya reservadas y comprueba acceso. A* pondera el coste de los caminos y reduce la heurística según la velocidad máxima. La regeneración de arbustos revisa fechas de simulación cada diez segundos y aplaza un día cualquier intento que pudiera bloquear rutas, edificios, personas, depósitos o caminos.
 
-## Verificación de la v0.1.2
+## Verificación de la v0.2
 
-La prueba de integración en `tests/growth.test.ts` inicia Valle con inventarios vacíos y coloca planos a medida que hay sitio. Comprueba los balances durante 34 días, con nueve llegadas a pie, cinco viviendas, cinco parcelas, un almacén y un aserradero. También prueba restauraciones, reservas compartidas, cambios de puesto, rendimiento del trabajo, demolición, movimiento y regeneración. La prueba geográfica compara muestras a ambos lados de los límites de chunk y la proporción de tierra en siete semillas.
+La prueba de integración en `tests/growth.test.ts` inicia Valle con inventarios vacíos y coloca planos a medida que hay sitio. Comprueba los balances durante 64 días, con nueve llegadas a pie, cinco viviendas, cinco parcelas, un almacén y un aserradero. También prueba restauraciones, reservas compartidas, cambios de puesto, rendimiento del trabajo, demolición, movimiento y regeneración. La prueba geográfica compara muestras a ambos lados de los límites de chunk y la proporción de tierra en siete semillas.
 
-La revisión local en Chromium cubrió filtros del plano, zonas, caminos, fichas personales, gestión de diez habitantes e intercambio de archivos. Una medición orientativa con el asentamiento ya construido, manteniendo fija la población y sin dibujar, dio 55, 107 y 183 ms para 30 000 pasos con 1, 5 y 10 personas respectivamente. Son medidas de este entorno y escenario. El número de órdenes inaccesibles, de zonas y de edificios puede aumentar el coste.
+La prueba registra actividades reales y exige al menos diez días consecutivos con diez personas alojadas, reservas de un día y hambre por debajo de 85. En `tests/home.test.ts` se fuerzan interrupciones, rutas imposibles, cambios de filtros y objetivos, escasez de personal y cambios de etapa forestal. El caso del leñador único comprueba que una meta grande deja avanzar una obra.
+
+## Vida diaria en v0.2
+
+`profile` deriva rasgos y aptitudes de la semilla y el ID. `schedule` aplica variaciones a las horas de `routine`. El trabajo empieza en la casilla de acceso. Cada segundo se reevalúan las interrupciones por horario y necesidades, con margen para acabar. Cada labor acumulable conserva el progreso en la orden, el edificio, el camino o la plantación. `lastWork` contribuye al orden de las categorías y evita repetir siempre la primera. El estado de la tarea sigue siendo la reserva exclusiva. Al interrumpirla se conserva la carga.
+
+El tiempo de trabajo en el terreno usa `laborRate` de 1,85 para compensar dos turnos que juntos ocupan aproximadamente cien de los trescientos segundos del día. El manejo de cargas tiene su propio ritmo. `practice` aplica una ventaja proporcional a la habilidad previa y reduce el aprendizaje conforme aumenta la práctica. La bonificación profesional se aplica por separado una vez. La tasa de hambre equivale a dos raciones diarias y `sated` lleva el crédito de una comida anticipada.
+
+`freeTime` elige destinos cercanos mediante el reloj de simulación, el perfil y la semilla. Una conversación reserva a dos personas y solo el ID menor avanza el tiempo compartido cuando ambas están juntas. `World.stage` consulta el instante de plantación. El paso de tiempo sin renderizado produce las mismas etapas. Un árbol plantado y después talado pierde su entrada en `plants`. Si el suelo contenía antes un árbol natural, `cleared` conserva la extracción original.
+
+Los diagnósticos consultan demanda, órdenes, reservas, filtros, tamaño de lote, rutas y elegibilidad en las zonas autorizadas. Se calculan al actualizar la interfaz y no se guardan. La búsqueda de acceso comparte el límite de navegación de la simulación. A distancias extremas un camino puede exceder ese presupuesto o una jornada. El coste aumenta con el número de rutas fallidas y el tamaño de las zonas.
+
+## Comprobaciones locales de la v0.2
+
+En la prueba ampliada de Valle, con una zona inicial de 35 × 35, objetivo de 35 alimentos y dos planos simultáneos como máximo, se alcanzaron diez habitantes el día 33. Se guardó y validó el estado al cierre de cada día hasta el 72. Desde esa instantánea se excluyó la piedra del almacén y se dejaron transcurrir otros 24 días sin órdenes. En muestras por segundo de simulación, las existencias alimentarias mínimas fueron 102 unidades y el hambre máxima fue 76,04 sobre 100, redondeada al alza. Esas existencias incluyen despensas y cosechas por retirar. Los 72 000 pasos adicionales, con muestreo y sin dibujo, tardaron unos 0,63 segundos en el entorno de desarrollo. Las cifras dependen de la semilla, distancias, población e infraestructura.
+
+En Chromium se comprobaron avisos de madera, creación de zona y plantación, filtros, carteles del plano y del edificio, conversaciones, descanso, campos, ficha personal, guardado manual, importación de formato 3 y exportación de formato 4. La prueba del HTML autónomo se hizo por HTTP local. La política del navegador de pruebas impedía abrir directamente archivos del disco.

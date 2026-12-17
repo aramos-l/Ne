@@ -1,8 +1,8 @@
 # Ne
 
-**v0.1.2 · Crecimiento y primeros oficios**
+**v0.2 · Un lugar al que llamar hogar**
 
-Ne es un juego de construcción y simulación para navegadores de escritorio. Tú eliges dónde levantar la primera cabaña. Marcas los árboles que se pueden talar. El fundador consigue materiales, los transporta y construye. Con viviendas, provisiones y cultivos llegan más habitantes a pie. Puedes observar la actividad del asentamiento, organizar el trabajo y explorar el mundo sin un objetivo final obligatorio.
+Ne es un juego de construcción y simulación para navegadores de escritorio. Tú eliges dónde levantar el primer refugio. Marcas los árboles que se pueden talar. El fundador consigue materiales, los transporta y construye. Con viviendas, provisiones y cultivos llegan más habitantes a pie. Puedes observar la actividad del asentamiento, organizar el trabajo y explorar el mundo sin un objetivo final obligatorio.
 
 ## Desarrollo
 
@@ -30,12 +30,13 @@ GitHub Actions ejecuta instalación reproducible, análisis, pruebas y compilaci
 
 1. Elige **Nueva partida**. Puedes conservar la semilla sugerida o escribir otra. Prueba con `Valle` para repetir el escenario de las pruebas.
 2. Pulsa **R** para marcar árboles, rocas o arbustos. Arrastra para seleccionar un área. Para automatizar la tala usa **Reservas → Zona de tala** y arrastra sobre un bosque. El fundador busca comida y piedra cercanas. Su mochila admite cinco unidades. La pila junto al claro sirve como depósito inicial.
-3. Pulsa **B** y coloca una cabaña en terreno libre. Selecciona la obra para comprobar las entregas y el avance. Cancelar deja los materiales ya entregados en el terreno. Los habitantes devuelven al depósito lo que llevaban de camino.
-4. Con una cabaña y al menos dos alimentos almacenados puede llegar otro habitante. Una parcela permite sembrar y cosechar de forma recurrente. El almacén pasa a recibir las nuevas entregas. La hoguera ilumina el entorno.
-5. Abre **Población** con **P** para consultar las condiciones de llegada y ajustar recolección, construcción, cultivo y transporte. Si desactivas una labor para todos, queda pendiente.
-6. Construye un aserradero y asigna hasta dos personas. Dibuja una zona desde el edificio o vincula una existente en **Reservas**. Desde la ficha personal puedes cambiar de puesto y permitir trabajos secundarios.
-7. En **Reservas** escribe el objetivo de cada recurso y confirma con Intro. Cero desactiva la reserva adicional. Siguen vigentes las obras, las órdenes manuales y el suministro básico de comida. Para madera cuenta el mayor objetivo local o general.
+3. Pulsa **B** y coloca un refugio en terreno libre. Selecciona la obra para comprobar las entregas y el avance. Cancelar deja los materiales ya entregados en el terreno. Los habitantes devuelven al depósito lo que llevaban de camino.
+4. Con un refugio y al menos dos alimentos almacenados puede llegar otro habitante. Una parcela permite sembrar y cosechar de forma recurrente. El almacén pasa a recibir las nuevas entregas. La hoguera ilumina el entorno.
+5. Abre **Población** con **P** para consultar las condiciones de llegada. Selecciona a alguien para ver su actividad, destino y bienestar. Despliega su personalidad y sus habilidades. Cada persona organiza su jornada, hace pausas y aprende con la práctica.
+6. Construye un aserradero y asigna hasta dos personas. Dibuja una zona desde el edificio o vincula una existente en **Reservas**. Desde la ficha personal puedes cambiar de puesto. Si falta trabajo en el aserradero, los leñadores colaboran en otras labores.
+7. En **Reservas → Mantener en reserva**, compara las existencias con el objetivo. Cambia la cifra y confirma con Intro. Cero desactiva la reserva adicional. Siguen vigentes las obras, las órdenes manuales y el suministro básico de comida. Para madera cuenta el mayor objetivo local o general. Pasa el ratón sobre **!** para ver el impedimento o púlsalo para intervenir.
 8. En **Construir** elige el camino de tierra y arrastra sobre suelo libre. Para retirarlo, traza el tramo con **Quitar camino**. Los habitantes ejecutan ambos encargos.
+9. Los árboles talados dejan el terreno libre. En **Reservas → Reforestar** pulsa o arrastra sobre terreno accesible. Los habitantes plantan cada dos casillas y la madera madura en tres años. Amplía las zonas de tala si necesitas más bosque durante la espera.
 
 | Control | Acción |
 | --- | --- |
@@ -49,14 +50,14 @@ GitHub Actions ejecuta instalación reproducible, análisis, pruebas y compilaci
 ## Gestión del asentamiento
 
 - Selecciona un árbol, roca o arbusto para ver sus unidades y la tarea. Cada recurso se obtiene en un lote al completar la recolección. El inventario personal admite cinco unidades.
-- Selecciona los alimentos en la barra superior para ver consumo y autonomía. Cada adulto consume dos unidades diarias si dispone de comida. Una parcela tarda dos días en crecer y produce diez unidades. También hay que trabajar la tierra, sembrar, cosechar y transportar. Recoge bayas mientras tanto.
-- Las cabañas admiten dos residentes. Estos llevan provisiones para tres días y vuelven a descansar. Selecciona la cabaña para ver nombres, actividades y despensa.
+- Selecciona los alimentos en la barra superior para ver consumo y autonomía. Cada adulto consume dos unidades diarias si dispone de comida. Una parcela tarda un día y 18 horas en crecer y produce diez unidades. También hay que trabajar la tierra, sembrar, cosechar y transportar. Recoge bayas mientras tanto.
+- Los refugios admiten dos residentes. Estos llevan provisiones para tres días y vuelven a descansar. Selecciona el refugio para ver nombres, actividades y despensa.
 - Los almacenes admiten cien unidades en total. Los filtros se pueden ajustar desde el plano. Las existencias anteriores siguen disponibles. Los porteadores vacían el depósito inicial donde haya sitio. Desaparece una vez vacío y sin reservas. Si una carga queda sin destino, se deja en el suelo para su recuperación.
 - Al seleccionar un edificio, pasa el ratón por **Demoler** para consultar la recuperación. Puedes cancelar el desmontaje antes de que termine. La demolición recupera un 75 % por material, redondeado hacia abajo, y deja los bienes almacenados en el terreno hasta su retirada.
 
 ## Guardado y traslado
 
-Conserva una copia original para volver a versiones anteriores. Ne v0.1.2 lee los formatos 1, 2 y 3 y guarda en formato 3. La geografía se conserva. Al continuar una partida anterior, marca árboles o dibuja una zona para abastecer tus próximas obras. **Menú → Partidas** permite guardar, cargar, exportar e importar. Cada minuto de partida abierta se actualiza una copia automática. Al ocultarse la página, la simulación se pausa e intenta guardar. Al volver, reanuda con Espacio. No se simula el tiempo durante el cierre.
+Conserva una copia original para volver a versiones anteriores. Ne v0.2 lee los formatos 1 a 4 y guarda en formato 4. Conserva la geografía y los oficios. Al migrar se retiran los ajustes individuales de trabajo y se cancela el rebrote automático de árboles talados. Al continuar una partida anterior, marca árboles o dibuja una zona para abastecer tus próximas obras. **Menú → Partidas** permite guardar, cargar, exportar e importar. Cada minuto de partida abierta se actualiza una copia automática. Al ocultarse la página, la simulación se pausa e intenta guardar. Al volver, reanuda con Espacio. No se simula el tiempo durante el cierre.
 
 IndexedDB pertenece al navegador, perfil y origen. Exporta una copia JSON antes de cambiar de equipo, dirección, perfil o versión de alojamiento. El almacenamiento de archivos abiertos directamente desde disco depende del navegador y puede estar restringido. Para conservar partidas de forma estable, usa siempre el mismo origen web y mantén copias exportadas. [Formato y validación](docs/SAVES.md).
 

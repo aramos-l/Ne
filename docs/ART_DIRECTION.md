@@ -90,3 +90,11 @@ El almacén es un cobertizo abierto con cubierta baja verde, postes, cajas, saco
 El mar utiliza azules más profundos y una franja de arena más ancha que las riberas. Los árboles jóvenes conservan la variedad visual local a menor escala. Los caminos enlazan sus centros ligeramente desplazados mediante una base de tierra y otra de arena con motas irregulares.
 
 El aserradero tiene cubierta inclinada de madera cálida, postes abiertos, banco, sierra, hacha y troncos. El material preparado se apila en la salida según las existencias. Los almacenes mantienen el tejado verde y los símbolos de los materiales admitidos a partir del 85 % de zoom, también sobre el plano.
+
+## Refugios y trabajo en v0.2
+
+La primera vivienda se reconoce por su planta redonda, sus postes desiguales atados, la abertura oscura y tres capas de paja. Las cubiertas varían entre ocre, miel y tierra. El refugio no emite luz. Solo la hoguera ilumina el suelo. La noche deja visibles los caminos y los cultivos.
+
+El aserradero deja a la vista su banco de trabajo bajo un entramado abierto. En el almacén, la señal de madera suspendida del alero representa los filtros y el material del interior representa las existencias. Los planos usan la misma señal. Aparece desde el 80 % de zoom. Una caja indica admisión general y una raya indica cierre.
+
+Se ve la tierra removida, después el brote y finalmente las dos tallas del árbol. La siega retira espigas según el avance. Las herramientas, el gesto de comer y las señales de conversación dependen de la actividad. Para futuras cabañas de madera se puede consultar el diseño previo en la revisión `987307a`.

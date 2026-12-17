@@ -123,3 +123,9 @@ La cifra de alimentos abre un desglose de existencias, tránsito, consumo y auto
 Reservas reúne las tres cantidades y la edición de zonas. El valor cero desactiva la reserva adicional. El resaltado y el identificador de las zonas se ven durante la gestión. Construir agrupa los caminos de tierra, su retirada y el aserradero. Los filtros se muestran desde el plano.
 
 Población muestra el impedimento actual o el tiempo de acogida que falta bajo condiciones favorables. Cada persona tiene cuatro selectores compactos con icono y nombre accesible. Las barras expresan energía disponible en verde y hambre acumulada en naranja, con valor al pasar el puntero. Los puestos se gestionan desde el centro o la ficha de cada habitante.
+
+## Decisiones colectivas en v0.2
+
+Los selectores de prioridades y el permiso de trabajos secundarios se retiran. Los puestos siguen siendo editables. La ficha de habitante reúne actividad, destino, jornada, necesidades, bienestar y pertenencia al hogar. Los rasgos y habilidades se despliegan a petición. Una actividad de ocio conserva su nombre aunque exista un encargo pendiente en el asentamiento.
+
+Mantener en reserva separa las existencias de la cifra editable. La ayuda sobre el objetivo explica su reposición. Un signo de exclamación por recurso abre la gestión pertinente y su ayuda indica la causa. Evitar duplicar avisos como eventos históricos. La selección de terreno para reforestar se activa desde Reservas. La herramienta muestra una instrucción mientras está activa.
