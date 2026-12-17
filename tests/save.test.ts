@@ -11,7 +11,7 @@ test("JSON conserva identidades, reservas, rutas y trabajos en curso durante la 
   g.place("store", { x: -2, y: -2 })
   g.place("fire", { x: 0, y: -2 })
   let restored = new Game(decode(g.s))
-  for (let i = 0; i < 16000; i++) {
+  for (let i = 0; i < 36000; i++) {
     g.tick()
     restored.tick()
     if (i % 71 === 0) {
@@ -25,7 +25,7 @@ test("JSON conserva identidades, reservas, rutas y trabajos en curso durante la 
 })
 test("Se rechazan versiones desconocidas, inventarios negativos, duplicados, órdenes falsas y terrenos inválidos", () => {
   const s = fresh("Ne")
-  assert.throws(() => decode({ ...s, version: 4 }))
+  assert.throws(() => decode({ ...s, version: 5 }))
   assert.throws(() => decode({ ...s, people: [...s.people, ...s.people] }))
   assert.throws(() => decode({ ...s, cleared: { "0,0": "stone" } }))
   assert.throws(() => decode({ ...s, orders: [{ x: 0, y: 0, id: 3, item: "wood" }], next: 4 }))

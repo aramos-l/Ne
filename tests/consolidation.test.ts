@@ -44,7 +44,7 @@ test("El archivo real de la v0.1 conserva geografía, inventarios, cultivos y ed
   const old = legacy(),
     s = decode(old)
   assert.equal(s.generator, 1)
-  assert.equal(s.version, 3)
+  assert.equal(s.version, 4)
   assert.deepEqual(s.cleared, old.cleared)
   assert.deepEqual(s.stores, old.stores)
   assert.deepEqual(
@@ -191,7 +191,7 @@ test("Abastecimiento exclusivo y consumo de dos adultos durante ocho días", () 
   assert.ok(homeMeals > 0)
   assert.equal(s.eaten, 32)
 })
-test("Dos días de cultivo y cosecha real en dos viajes, sin anotaciones rutinarias", () => {
+test("Ciclo de cultivo y cosecha real en dos viajes, sin anotaciones rutinarias", () => {
   const g = pair(),
     s = g.s
   const field = complete(g, "field", -1, 2)
@@ -234,7 +234,7 @@ test("Dos obras comparten el stock sin retirar dos veces la misma unidad", () =>
     b = g.place("hut", { x: -2, y: -2 })
   assert.ok(a && b)
   s.stores[0].stock.wood = 5
-  for (const p of s.people) p.priorities.gather = 0
+
   g.tick()
   assert.equal(freeStock(s, s.stores[0], "wood"), 0)
   assert.deepEqual(

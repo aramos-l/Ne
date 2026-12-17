@@ -1,4 +1,4 @@
-import { day, growthDays, plans } from "./content"
+import { day, plans } from "./content"
 import { key, type Pos, round } from "./model"
 import { adjacent, open, route, steps } from "./navigation"
 import type { World } from "./world"
@@ -36,7 +36,7 @@ export function regrow(world: World) {
   for (const [k, due] of Object.entries(s.regrowth)) {
     if (s.clock < due) continue
     const item = s.cleared[k]
-    if (!item) {
+    if (!item || item === "wood") {
       delete s.regrowth[k]
       continue
     }
@@ -57,11 +57,20 @@ export function regrow(world: World) {
         adjacent({ x, y }, b, w, h) && (!neighbors.length || !route(world, neighbors[0], b, w, h, false, 120))
       )
     })
-    if (blocksEntrance || neighbors.some((t) => !route(world, neighbors[0], t, 1, 1, true, 120))) {
+    const blocksPlant = Object.values(s.plants).some(
+      (t) =>
+        t.planted === null &&
+        adjacent({ x, y }, t) &&
+        !steps.some((d) => open(world, { x: t.x + d.x, y: t.y + d.y })),
+    )
+    if (
+      blocksPlant ||
+      blocksEntrance ||
+      neighbors.some((t) => !route(world, neighbors[0], t, 1, 1, true, 120))
+    ) {
       s.cleared[k] = item
       continue
     }
-    if (item === "wood") s.regrowth[k] = s.clock + growthDays.wood * day
-    else delete s.regrowth[k]
+    delete s.regrowth[k]
   }
 }

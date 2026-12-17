@@ -6,11 +6,41 @@ import { box, type Ctx, dice, line, oval, shape, tile } from "./brush"
 
 export function indicators(c: Ctx, b: Site, x: number, y: number) {
   const accepted = goods.filter((g) => !b.refused.includes(g))
-  const w = Math.max(1, accepted.length) * 18
-  box(c, "#374c37df", x - w / 2 - 3, y - 10, w + 6, 21, 10)
+  const w = accepted.length === 2 ? 44 : 24
+  for (const sign of [-1, 1]) line(c, "#734a2c", 2, x + sign * (w / 2 - 3), y - 17, x + sign * (w / 2 - 3), y)
+  box(c, "#774828", x - w / 2 - 4, y - 11, w + 8, 26, 4)
+  box(c, "#e1ac68", x - w / 2 - 3, y - 12, w + 6, 24, 4)
+  box(c, "#3d5845", x - w / 2 - 1, y - 10, w + 2, 20, 3)
+  if (accepted.length === 3) {
+    line(
+      c,
+      "#ffeab0",
+      2,
+      x - 7,
+      y - 3,
+      x,
+      y - 7,
+      x + 7,
+      y - 3,
+      x + 7,
+      y + 5,
+      x,
+      y + 8,
+      x - 7,
+      y + 5,
+      x - 7,
+      y - 3,
+      x,
+      y + 1,
+      x + 7,
+      y - 3,
+    )
+    line(c, "#ffeab0", 2, x, y + 1, x, y + 7)
+    return
+  }
   if (!accepted.length) line(c, "#ffbe95", 2, x - 4, y, x + 4, y)
   accepted.forEach((g, i) => {
-    const u = x - w / 2 + 9 + 18 * i
+    const u = x + (i - (accepted.length - 1) / 2) * 20
     if (g === "wood") {
       line(c, "#cb854b", 8, u - 3, y + 3, u + 3, y - 3)
       oval(c, "#ffcf84", u - 3, y + 3, 4, 4)

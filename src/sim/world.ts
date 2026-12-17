@@ -1,4 +1,5 @@
 import { basins } from "./basins"
+import { maturity } from "./content"
 import { type Good, key, type Pos, type State } from "./model"
 export const chunkSize = 16
 export type Cell = Pos & { water: boolean; lush: number; resource?: Good; variant: number }
@@ -106,7 +107,20 @@ export class World {
     }
     return chunk[(y - cy * n) * n + x - cx * n]
   }
+  stage(p: Pos) {
+    const t = this.state.plants[key(p)]
+    if (!t) return
+    if (t.planted === null) return "plant"
+    const fraction = (this.state.clock - t.planted) / maturity
+    return fraction < 0.1 ? "seedling" : fraction < 0.4 ? "shoot" : fraction < 1 ? "young" : "adult"
+  }
+  mature(p: Pos) {
+    const stage = this.stage(p)
+    return stage ? stage === "adult" : !this.state.regrowth[key(p)]
+  }
   item(p: Pos) {
+    const stage = this.stage(p)
+    if (stage) return stage === "adult" || stage === "young" ? "wood" : undefined
     return this.state.cleared[key(p)] ? undefined : this.cell(p.x, p.y).resource
   }
 }

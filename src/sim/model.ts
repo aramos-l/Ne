@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { goods, kinds, trades } from "./content"
+import { goods, kinds, type trades } from "./content"
 
 export type Pos = { x: number; y: number }
 export type Good = (typeof goods)[number]
@@ -21,6 +21,7 @@ const building = target.extend({
   finished: z.boolean(),
   crop: z.enum(["prepare", "sow", "grow", "ripe"]),
   growth: number,
+  fieldWork: number.default(0),
   produce: count.default(0),
   pantry: count.default(0),
   demolition: number.nullable().default(null),
@@ -29,6 +30,10 @@ const building = target.extend({
 const job = z.object({
   action: z.enum([
     "collect",
+    "plant",
+    "chat",
+    "shore",
+    "homeTime",
     "saw",
     "pickup",
     "road",
@@ -58,30 +63,40 @@ const job = z.object({
   progress: number,
   duration: number,
 })
-const level = z.number().int().min(0).max(3)
+const unit = z.number().min(0).max(1)
+const attributes = z.object({ industry: unit, social: unit, curiosity: unit, duty: unit, vigor: unit })
+const experience = z.object({ wood: unit, gather: unit, build: unit, farm: unit, transport: unit })
 const person = z.object({
   id: count,
   name: z.string().min(1).max(32),
   look: count.max(11),
   age: count.max(120),
-  trait: z.enum(trades),
+  traits: attributes,
+  skills: experience,
+  affinity: z.record(z.string(), number).default({}),
+  leisure: number.max(100).default(50),
+  strain: number.max(100).default(0),
+  sated: number.max(50).default(0),
+  lastWork: z
+    .object({ gather: number, build: number, farm: number, transport: number })
+    .default({ gather: 0, build: 0, farm: 0, transport: 0 }),
   x: z.number().min(-1e8).max(1e8),
   y: z.number().min(-1e8).max(1e8),
-  priorities: z.object({ gather: level, build: level, farm: level, transport: level.default(2) }),
+
   job: job.nullable(),
   bag: inventory,
   hunger: number.max(100),
   energy: number.max(100),
   raw: count.default(0),
   workplace: count.default(0),
-  secondary: z.boolean().default(true),
+
   home: count.default(0),
   indoors: z.boolean().default(false),
   rest: number,
   idle: number,
 })
 export const schema = z.object({
-  version: z.literal(3),
+  version: z.literal(4),
   generator: z.union([z.literal(1), z.literal(2), z.literal(3)]),
   harvested: count.default(0),
   eaten: count.default(0),
@@ -95,6 +110,7 @@ export const schema = z.object({
   roads: z
     .record(z.string(), target.extend({ done: z.boolean(), remove: z.boolean(), work: number }))
     .default({}),
+  plants: z.record(z.string(), target.extend({ planted: number.nullable(), work: number })).default({}),
   regrowth: z.record(z.string(), number).default({}),
   gathered: inventory.default({ wood: 0, stone: 0, food: 0 }),
   sites: z.array(building).max(5000),

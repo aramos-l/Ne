@@ -10,12 +10,15 @@ import {
   growth,
   harvest,
   kinds,
+  maturity,
   plans,
+  plantTime,
+  reapTime,
   storeLimit,
   teardownTime,
-  trades,
   yieldPerField,
 } from "../sim/content"
+import { diagnose, type Problem, type Report, siteProblem } from "../sim/diagnostics"
 import {
   arrivalTime,
   availableDays,
@@ -25,19 +28,11 @@ import {
   residents,
   salvage,
   used,
+  warehouse,
 } from "../sim/economy"
+import { phase, wellbeing } from "../sim/life"
 import { type Good, type Kind, key, type Person, type Site, type State, type Stock } from "../sim/model"
-import {
-  cutTime,
-  demand,
-  millState,
-  mills,
-  outlet,
-  quantity,
-  rectangle,
-  target,
-  workers,
-} from "../sim/production"
+import { cutTime, millState, mills, quantity, target, workers } from "../sim/production"
 import { date, es } from "./es"
 import { type Icon, icon } from "./icons"
 export const escapeText = (s: string) =>
@@ -48,8 +43,18 @@ export const small = (action: string, i: Icon, title: string) => btn(action, "",
 export const close = small("close", "close", es.close)
 export const row = (l: string, r: string | number) => `<div class="row"><span>${l}</span><b>${r}</b></div>`
 export const head = (s: string) => `<header><h2>${s}</h2>${close}</header>`
-export const counts = (s: Stock, interactive = false) =>
-  `<div class="counts">${goods.map((k) => (interactive && k === "food" ? btn("food", String(s.food), "food", "supply", es.foodPlan) : `<span title="${es[k]}">${icon(k)}${s[k]}</span>`)).join("")}</div>`
+export const counts = (s: Stock, interactive?: Record<Good, Report>) =>
+  `<div class="counts">${goods
+    .map((k) => {
+      const problem = interactive?.[k].problem
+      const count =
+        interactive && k === "food"
+          ? btn("food", String(s.food), "food", "supply", es.foodPlan)
+          : `<span title="${es[k]}">${icon(k)}${s[k]}</span>`
+      return count + (problem ? btn(`alert:${k}`, "!", undefined, "warning", es.problems[problem]) : "")
+    })
+    .join("")}</div>`
+const issue = (problem?: Problem) => (problem ? `<p class="issue">${es.problems[problem]}</p>` : "")
 const percent = (f: number) => `${Math.min(100, Math.floor(f * 100))}%`
 const fraction = (n: number, total: number) => `${n} / ${total}`
 function duration(seconds: number) {
@@ -100,24 +105,31 @@ export function hud() {
 const activity = (p: Person) =>
   p.indoors
     ? es.atHome
-    : p.job && ["return", "stock", "supply", "deliver"].includes(p.job.action)
-      ? es.activities[p.job.action]
-      : es.activities[
-          p.rest
-            ? "rest"
-            : p.job?.route.length
-              ? p.raw || goods.some((g) => p.bag[g])
-                ? "carry"
-                : "move"
-              : (p.job?.action ?? "idle")
-        ]
+    : p.job?.action === "chat" && !p.job.progress && !p.job.route.length
+      ? es.awaiting
+      : p.job && ["return", "stock", "supply", "deliver"].includes(p.job.action)
+        ? es.activities[p.job.action]
+        : es.activities[
+            p.rest
+              ? "rest"
+              : p.job?.route.length
+                ? p.raw || goods.some((g) => p.bag[g])
+                  ? "carry"
+                  : "move"
+                : (p.job?.action ?? "idle")
+          ]
 function options(entries: [number, string][], id: number) {
   return entries
     .map(([i, l]) => `<option value="${i}" ${i === id ? "selected" : ""}>${escapeText(l)}</option>`)
     .join("")
 }
-function goal(g: Good, n: number, mill = 0) {
-  return `<label class="row"><span>${icon(g)} ${mill ? es.local : es[g]}</span><input aria-label="${es[g]}" title="${mill ? es.pool : es.off}" data-goal="${g}" data-mill="${mill}" type="number" min="0" max="9999" value="${n}"></label>`
+function goal(g: Good, n: number, mill = 0, v?: View) {
+  const report = v && diagnose(v.game.world, g),
+    problem = report?.problem
+  const label = mill ? es.local : es[g]
+  const status = report ? es.report[!n && !problem && v && !target(v.game.s, g) ? "off" : report.status] : ""
+  const actual = v ? reserve(v.game.s)[g] : ""
+  return `<label class="goal" title="${mill ? es.pool : es.goalHelp}"><span><small>${icon(g)}${label}</small><span class="phase">${status}</span></span><b>${actual}</b><input type="number" min="0" max="9999" aria-label="${es[g]}" data-goal="${g}" data-mill="${mill}" value="${n}"></label>${issue(problem)}`
 }
 function zones(s: State, id = 0) {
   return (
@@ -149,38 +161,50 @@ function assignment(s: State, p: Person) {
     row(es.profession, p.workplace ? es.logger : es.villager) +
     (available.length
       ? `<label class="row">${es.workplace}<select data-center="${p.id}">${options([[0, es.unhoused]], p.workplace) + choices}</select></label>`
-      : "") +
-    (p.workplace
-      ? `<label class="row">${es.secondary}<select data-secondary="1" data-id="${p.id}">${options(
-          [
-            [0, es.no],
-            [1, es.yes],
-          ],
-          Number(p.secondary),
-        )}</select></label>`
       : "")
   )
 }
-function priorities(p: Person) {
-  return `<div class="ranks">${trades
-    .map(
-      (k) =>
-        `<label title="${es[k]}">${icon(k === "farm" ? "field" : k)}<select aria-label="${es[k]}" data-id="${p.id}" data-trade="${k}">${options(
-          es.levels.map((l, i) => [i, l]),
-          p.priorities[k],
-        )}</select></label>`,
-    )
-    .join("")}</div>`
+function character(p: Person, s: State) {
+  const strongest = (Object.keys(p.traits) as (keyof Person["traits"])[]).sort(
+    (a, b) => p.traits[b] - p.traits[a],
+  )[0]
+  const familiar = s.people
+    .filter((a) => p.affinity[a.id])
+    .sort((a, b) => p.affinity[b.id] - p.affinity[a.id])[0]
+  const skills = (Object.keys(p.skills) as (keyof Person["skills"])[]).sort(
+    (a, b) => p.skills[b] - p.skills[a],
+  )
+  return `<details id="traits${p.id}"><summary title="${es.personality}">${es.disposition[strongest]}</summary>${(Object.keys(p.traits) as (keyof Person["traits"])[]).map((k) => meter(es.traits[k], p.traits[k] * 100)).join("")}${familiar ? row(es.friends, escapeText(familiar.name)) : ""}</details><details id="skills${p.id}"><summary>${es.aptitude} · ${es.skills[skills[0]]}</summary>${skills.map((k) => meter(es.skills[k], p.skills[k] * 100)).join("")}</details>`
 }
 function status(v: View, p: Person) {
   const j = p.job,
     s = v.game.s
   if (p.rest) return ""
-  if (!j && goods.some((g) => p.bag[g] && !outlet(s, g))) return row(es.state, es.space)
-  if (j && j.action !== "walk") {
+  if (
+    phase(p, s.clock) === "work" &&
+    (!j || j.action === "walk" || j.action === "homeTime" || j.action === "visit")
+  ) {
+    const results = goods.map((g) => diagnose(v.game.world, g))
+    const problem = results.find((r) => r.problem)?.problem
+    if (problem) return row(es.jobs, es.report.pending) + issue(problem)
+    if (!j?.route.length)
+      return row(es.jobs, results.some((r) => r.status === "enough") ? es.enough : es.pauseWork)
+  }
+  if (j?.action === "chat") {
+    const other = s.people.find((a) => a.id === j.target)
+    return other ? row(j.progress ? es.companionship : es.meeting, escapeText(other.name)) : ""
+  }
+  if (j) {
     if (!j.route.length) {
       if (j.action === "collect") return row(es.destination, es.map[j.item])
-      const site = s.sites.find((t) => t.id === j.target)
+      if (j.action === "plant") return row(es.destination, es.plant)
+      const site = s.sites.find((t) => t.id === (j.source || j.target))
+      const deposit = s.stores.find((t) => t.id === (j.source || j.target))
+      if (deposit)
+        return row(
+          es.destination,
+          deposit.id === 2 ? es.pile : warehouse(s, deposit) ? es.store : es.recovery,
+        )
       return site ? row(es.destination, `${es[site.kind]} · ${site.id}`) : ""
     }
     const dest =
@@ -190,24 +214,7 @@ function status(v: View, p: Person) {
       j.route.at(-1)
     return row(es.destination, es.activities[j.action] + (dest ? ` · ${dest.x}, ${dest.y}` : ""))
   }
-  const b = mills(s).find((t) => t.id === p.workplace)
-  let reason = es.idle
-  if (b) {
-    const state = millState(s, b)
-    reason = state === "zone" ? es.noZone : es[state]
-    if (
-      state === "waiting" &&
-      !s.zones.some(
-        (z) =>
-          z.mill === b.id && Array.from(rectangle(z, z.end)).some((t) => v.game.world.item(t) === "wood"),
-      )
-    )
-      reason = es.noTrees
-  } else if (goods.some((g) => demand(s, g) > 0 && !outlet(s, g))) reason = es.space
-  else if (demand(s, "wood") > 0 && !s.zones.length) reason = es.noZone
-  else if (goods.some((g) => s.goals[g]) && goods.every((g) => demand(s, g) <= 0)) reason = es.enough
-  else if (v.game.blocked.size) reason = es.blocked
-  return row(es.state, reason)
+  return ""
 }
 function meter(label: string, value: number, warm = false) {
   const title = `${label} · ${Number(value.toFixed(2))}%`
@@ -244,16 +251,17 @@ function personPanel(v: View, p: Person) {
   return (
     head(escapeText(p.name)) +
     row(`${p.age} ${es.years}`, activity(p)) +
-    `<p>${es.personality[p.trait]}</p>` +
+    `<small>${es.phases[phase(p, v.game.s.clock)]}</small>` +
     status(v, p) +
     meter(es.energy, p.energy) +
     meter(es.hungry, p.hunger, true) +
+    meter(es.wellbeing, wellbeing(p)) +
     assignment(v.game.s, p) +
     row(es.home, p.home ? `${es.hut} · ${p.home}` : es.unhoused) +
     row(es.bag, fraction(used(p.bag) + p.raw, capacity)) +
     counts(p.bag) +
     (p.raw ? row(es.raw, p.raw) : "") +
-    priorities(p) +
+    character(p, v.game.s) +
     btn(`follow:${p.id}`, following ? es.stop : es.follow, "center", "primary")
   )
 }
@@ -273,10 +281,12 @@ export function panel(v: View, mode: string) {
   const s = v.game.s
   if (mode === "automation")
     return (
-      head(es.automation) +
-      goods.map((g) => goal(g, s.goals[g])).join("") +
+      head(es.maintain) +
+      `<div class="goal"><span></span><small>${es.current}</small><small>${es.target}</small></div>` +
+      goods.map((g) => goal(g, s.goals[g], 0, v)).join("") +
       (target(s, "wood") > s.goals.wood ? row(es.mill, target(s, "wood")) : "") +
-      zones(s)
+      zones(s) +
+      btn("plan:reforest", es.reforest, "field")
     )
   if (mode === "food") return foodPanel(s)
   if (mode === "build")
@@ -310,7 +320,7 @@ export function panel(v: View, mode: string) {
           (
             p,
           ) => `<div class="worker">${btn(`person:${p.id}`, escapeText(p.name), p.workplace ? "mill" : "people", "", es.center)}<small>${activity(p)}</small></div>
-${priorities(p)}`,
+`,
         )
         .join("") +
       (s.people.length === 1 ? `<p>${es.homeHint}</p>` : "")
@@ -321,17 +331,28 @@ ${priorities(p)}`,
   const b = s.sites.find((t) => t.id === v.active)
   if (b) {
     const spec = plans[b.kind]
-    let html = head(es[b.kind])
-    if (!b.finished)
+    const cause = siteProblem(v.game.world, b)
+    let html = head(es[b.kind]) + issue(cause)
+    if (!b.finished) {
+      const problems = new Set<Problem>()
+      if (!cause)
+        for (const g of ["wood", "stone"] as const) {
+          if (spec[g] <= b.delivered[g]) continue
+          const report = diagnose(v.game.world, g)
+          if (report.problem && (report.problem !== "site" || report.site === b.id))
+            problems.add(report.problem)
+        }
       return (
         html +
         row(es.wood, `${b.delivered.wood} / ${spec.wood}`) +
         row(es.stone, `${b.delivered.stone} / ${spec.stone}`) +
         row(es.jobs, `${Math.floor((b.work / spec.time) * 100)}%`) +
         (b.kind === "store" ? filters(b) : "") +
-        (spec.wood > b.delivered.wood && !s.zones.length ? btn("zone:0", es.zone, "wood") : "") +
+        [...problems].map(issue).join("") +
+        (problems.has("zone") ? btn("zone:0", es.zone, "wood") : "") +
         btn(`cancel:${b.id}`, es.cancel, "close")
       )
+    }
     if (b.demolition !== null)
       return (
         html +
@@ -344,21 +365,35 @@ ${priorities(p)}`,
       if (stock) html += row(es.capacity, fraction(used(stock), storeLimit)) + counts(stock)
       html += filters(b)
     }
-    if (b.kind === "mill") html = millPanel(s, b)
+    if (b.kind === "mill") {
+      const issueHere = cause ?? diagnose(v.game.world, "wood").problem
+      html =
+        millPanel(s, b) +
+        issue(
+          issueHere === "staff" || (issueHere === "zone" && millState(s, b) === "zone")
+            ? undefined
+            : issueHere,
+        )
+    }
     if (b.kind === "field") {
+      const farmer = s.people.find((a) => a.job?.target === b.id && a.job.action === "reap")
       const elapsed = b.crop === "ripe" ? growth : b.crop === "grow" ? b.growth : 0
       html +=
-        row(es.state, b.produce ? es.waitingPickup : es.crops[b.crop]) +
-        row(es.cycle, `${growth / day} ${es.days}`) +
-        row(es.progress, percent(elapsed / growth)) +
-        row(es.remaining, duration(growth - elapsed)) +
-        row(es.forecast, `${icon("food")} ${yieldPerField}`)
+        row(es.state, farmer ? es.activities.reap : b.produce ? es.waitingPickup : es.crops[b.crop]) +
+        row(es.cycle, duration(growth)) +
+        (b.crop === "grow"
+          ? row(es.progress, percent(elapsed / growth)) + row(es.remaining, duration(growth - elapsed))
+          : b.fieldWork
+            ? row(es.progress, percent(b.fieldWork / (b.crop === "ripe" ? reapTime : 9)))
+            : "") +
+        (b.produce ? "" : row(es.forecast, `${icon("food")} ${yieldPerField}`))
       if (b.produce) html += row(es.waitingPickup, b.produce)
     }
     if (b.kind === "hut") {
       const people = residents(s, b)
       html =
         head(`${es.hut} · ${b.id}`) +
+        issue(cause) +
         row(es.state, people.length === beds ? es.full : people.length ? es.occupiedHouse : es.vacant) +
         row(es.housing, fraction(people.length, beds))
       for (const p of people) html += row(escapeText(p.name), activity(p))
@@ -393,7 +428,16 @@ ${priorities(p)}`,
     const o = s.orders.find((o) => v.selected && key(o) === key(v.selected))
     const item = v.game.world.item(v.selected)
     const removed = s.cleared[key(v.selected)]
-    if (removed)
+    const t = s.plants[key(v.selected)]
+    const stage = v.game.world.stage(v.selected)
+    if (t && stage && !item)
+      return (
+        head(es[stage]) +
+        (t.planted === null
+          ? row(es.progress, percent(t.work / plantTime)) + btn(`cancel:${t.id}`, es.cancel, "close")
+          : row(es.remaining, duration(t.planted + maturity - s.clock)))
+      )
+    if (removed && !item)
       return (
         head(es.map[removed]) +
         row(es.units, fraction(0, harvest[removed].amount)) +
@@ -415,6 +459,9 @@ ${priorities(p)}`,
       return (
         head(item === "wood" ? (amount === 2 ? es.young : es.adult) : es.map[item]) +
         row(es.units, fraction(amount, amount)) +
+        (t?.planted != null && stage === "young"
+          ? row(es.remaining, duration(t.planted + maturity - s.clock))
+          : "") +
         row(es.state, status) +
         (worker ? row(es.worker, escapeText(worker.name)) : "") +
         (o && (task || o.progress) ? row(es.progress, percent(o.progress / cutTime(item))) : "") +

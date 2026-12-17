@@ -161,6 +161,9 @@ button:active {
   color: #8e4838;
   margin-top: 16px;
 }
+aside .goal b {
+  text-align: center;
+}
 aside .row b {
   text-align: right;
 }
@@ -436,6 +439,9 @@ button.plan {
   align-items: center;
   gap: 4px;
 }
+aside .goal svg {
+  width: 19px;
+}
 .plan small svg {
   width: 17px;
   height: 17px;
@@ -564,25 +570,51 @@ footer {
   height: 10px;
   border-radius: 12px;
 }
-.ranks {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 5px;
+#inventory button.warning {
+  background: #a85230;
+  color: #fff7d5;
+  border-radius: 50%;
+  border: 0;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  margin-left: -10px;
+  font-size: 14px;
+}
+aside details {
+  font-size: 14px;
   margin: 6px 0;
 }
-.ranks label {
+aside summary {
+  cursor: pointer;
+  color: var(--green);
+}
+aside .issue {
+  color: #924726;
+  line-height: 1.25;
+  font-size: 13px;
+  margin: 0 0 8px;
+}
+aside .goal {
+  display: grid;
+  grid-template-columns: 1fr 44px 64px;
+  align-items: center;
+  gap: 4px;
+  margin: 8px 0;
+}
+aside .goal input {
+  width: 100%;
+  margin: 0;
+  padding: 4px;
+}
+aside .goal small {
   display: flex;
   align-items: center;
-  gap: 3px;
+  gap: 6px;
 }
-.ranks select {
-  flex: 1;
-  min-width: 0;
+aside .phase {
   font-size: 12px;
-  padding: 5px 1px;
-}
-.ranks .i {
-  width: 17px;
+  color: #6b6d4c;
 }
 aside .row input {
   width: 80px;

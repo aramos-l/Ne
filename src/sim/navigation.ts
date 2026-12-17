@@ -16,7 +16,12 @@ export function adjacent(p: Pos, to: Pos, w = 1, h = 1) {
   return Math.max(to.x - p.x, 0, p.x - to.x - w + 1) + Math.max(to.y - p.y, 0, p.y - to.y - h + 1) === 1
 }
 export function open(world: World, p: Pos) {
-  return !world.cell(p.x, p.y).water && !world.item(p) && !world.state.sites.some((b) => inside(p, b))
+  return (
+    !world.state.plants[key(p)] &&
+    !world.cell(p.x, p.y).water &&
+    !world.item(p) &&
+    !world.state.sites.some((b) => inside(p, b))
+  )
 }
 type Node = Pos & { cost: number; score: number; prev?: Node }
 // A bounded A* search. Failed jobs stay available for a later planning pass.

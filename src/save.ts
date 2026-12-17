@@ -6,13 +6,17 @@ import {
   goods,
   growth,
   harvest,
+  maturity,
   pantryDays,
   plans,
+  plantTime,
+  reapTime,
   roadTime,
   teardownTime,
   yieldPerField,
 } from "./sim/content"
 import { assignHomes, residents, warehouse } from "./sim/economy"
+import { profile } from "./sim/life"
 import { key, type State, schema } from "./sim/model"
 import { contains, cutTime, mills, pickupAmount, workers } from "./sim/production"
 import { World } from "./sim/world"
@@ -34,21 +38,45 @@ function upgradeLabor(s: State) {
 }
 function migrate(raw: unknown) {
   valid(raw && typeof raw === "object" && "version" in raw)
-  if (raw.version === 3) return schema.parse(raw)
-  if (raw.version === 2) {
-    valid("generator" in raw && (raw.generator === 1 || raw.generator === 2))
-    return upgradeLabor(schema.parse({ ...raw, version: 3, welcome: 0 }))
-  }
-  valid(raw.version === 1 && "events" in raw && Array.isArray(raw.events))
+  if (raw.version === 4) return schema.parse(raw)
+  valid(raw.version === 1 || raw.version === 2 || raw.version === 3)
+  valid(
+    "seed" in raw &&
+      typeof raw.seed === "string" &&
+      "people" in raw &&
+      Array.isArray(raw.people) &&
+      "events" in raw &&
+      Array.isArray(raw.events),
+  )
+  const seed = raw.seed
   const s = schema.parse({
     ...raw,
-    version: 3,
-    welcome: 0,
-    generator: 1,
+    version: 4,
+    generator: raw.version === 1 ? 1 : "generator" in raw ? raw.generator : undefined,
+    people: raw.people.map((p) => ({ ...p, ...profile(seed, p.id) })),
     events: raw.events.filter((e) => e.key !== "crop" && e.key !== "cancel"),
   })
-  for (const b of s.sites) {
-    b.growth = Math.min(growth, (b.growth / 165) * growth)
+  valid(raw.version !== 2 || s.generator <= 2)
+  for (const [k, due] of Object.entries(s.regrowth)) {
+    if (s.cleared[k] === "wood") delete s.regrowth[k]
+    else if (!s.cleared[k]) s.regrowth[k] = s.clock + (Math.max(0, due - s.clock) * maturity) / (6 * 300)
+  }
+  for (const b of s.sites) b.growth = Math.min(growth, (b.growth / (raw.version === 1 ? 165 : 600)) * growth)
+  for (const p of s.people)
+    if (p.job?.action === "reap") {
+      p.job.progress = (p.job.progress / 9) * reapTime
+      p.job.duration = reapTime
+      const field = s.sites.find((b) => b.id === p.job?.target)
+      if (field) field.fieldWork = p.job.progress
+    }
+  if (raw.version === 3) {
+    // Retire legacy automatic cuts of saplings, leaving explicit orders intact.
+    const retired = new Set(
+      s.orders.filter((o) => o.auto && o.item === "wood" && s.regrowth[key(o)]).map((o) => o.id),
+    )
+    s.orders = s.orders.filter((o) => !retired.has(o.id))
+    for (const p of s.people) if (p.job && retired.has(p.job.target)) p.job = null
+    return s
   }
   for (const p of s.people)
     if (p.job?.action === "collect") {
@@ -69,6 +97,7 @@ export function decode(raw: unknown): State {
     ...s.stores,
     ...s.zones,
     ...Object.values(s.roads),
+    ...Object.values(s.plants),
   ]) {
     valid(t.id > 0 && t.id < s.next && !ids.has(t.id))
     ids.add(t.id)
@@ -93,11 +122,15 @@ export function decode(raw: unknown): State {
   const orders = new Set<string>()
   for (const o of s.orders) {
     valid(!orders.has(key(o)) && world.item(o) === o.item)
-    if (o.auto && o.item === "wood") valid(s.zones.some((z) => z.id === o.zone && contains(z, z.end, o)))
+    if (o.auto && o.item === "wood")
+      valid(world.mature(o) && s.zones.some((z) => z.id === o.zone && contains(z, z.end, o)))
     orders.add(key(o))
   }
   for (const b of s.sites) {
     const spec = plans[b.kind]
+    valid(
+      !b.fieldWork || (b.finished && b.kind === "field" && b.fieldWork <= (b.crop === "ripe" ? reapTime : 9)),
+    )
     valid(
       (!b.output && !b.goal && !b.produced) ||
         (b.finished && b.kind === "mill" && b.output <= centers.mill.limit),
@@ -114,6 +147,10 @@ export function decode(raw: unknown): State {
         valid(!footprints.has(id) && !world.cell(x, y).water && !world.item({ x, y }))
         footprints.add(id)
       }
+    valid(
+      b.fieldWork <= (b.crop === "ripe" ? reapTime : 9) &&
+        (!b.fieldWork || (b.finished && b.kind === "field" && b.crop !== "grow")),
+    )
     valid(b.work <= spec.time && b.delivered.food === 0)
     for (const g of ["wood", "stone"] as const)
       valid(b.delivered[g] <= spec[g] && (!b.finished || b.delivered[g] === spec[g]))
@@ -121,6 +158,18 @@ export function decode(raw: unknown): State {
   for (const [k, r] of Object.entries(s.roads)) {
     valid(k === key(r) && !footprints.has(k) && !world.cell(r.x, r.y).water && !world.item(r))
     valid(r.work <= roadTime && (!r.remove || r.done) && !s.stores.some((t) => key(t) === k))
+  }
+  for (const [k, t] of Object.entries(s.plants)) {
+    valid(
+      k === key(t) &&
+        !footprints.has(k) &&
+        !s.roads[k] &&
+        !s.regrowth[k] &&
+        !s.stores.some((a) => key(a) === k),
+    )
+    valid(!world.cell(t.x, t.y).water && (!world.cell(t.x, t.y).resource || s.cleared[k]))
+    valid(t.work <= plantTime && (t.planted === null || (t.planted <= s.clock && t.work === plantTime)))
+    footprints.add(k)
   }
   const assignments = new Set<number>()
   for (const t of s.stores) {
@@ -154,6 +203,14 @@ export function decode(raw: unknown): State {
       previous = point
     }
     valid(j.amount <= capacity && j.duration <= 1000)
+    if (j.action === "plant")
+      valid(Object.values(s.plants).some((t) => t.id === j.target && t.planted === null))
+    if (j.action === "chat")
+      valid(
+        s.people.some(
+          (a) => a !== p && a.id === j.target && a.job?.action === "chat" && a.job.target === p.id,
+        ),
+      )
     if (j.action === "saw") valid(p.raw > 0 && (!j.target || p.workplace === j.target))
     if (j.action === "pickup")
       valid(centersById.has(j.target) && j.item === "wood" && goods.every((g) => !p.bag[g]) && !p.raw)
@@ -185,7 +242,20 @@ export function decode(raw: unknown): State {
         valid(b.delivered.wood === plans[b.kind].wood && b.delivered.stone === plans[b.kind].stone)
     }
     if (
-      !["eat", "unload", "walk", "arrive", "return", "visit", "recover", "pickup", "saw"].includes(j.action)
+      ![
+        "chat",
+        "shore",
+        "homeTime",
+        "eat",
+        "unload",
+        "walk",
+        "arrive",
+        "return",
+        "visit",
+        "recover",
+        "pickup",
+        "saw",
+      ].includes(j.action)
     ) {
       valid(!assignments.has(j.target))
       assignments.add(j.target)

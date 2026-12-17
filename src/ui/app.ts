@@ -1,8 +1,9 @@
 import { tile } from "../art/brush"
 import { type Tool, View } from "../art/view"
 import { decode, download, list, remove, type Slot, save, slotId, upload } from "../save"
+import { diagnose, reports } from "../sim/diagnostics"
 import { road, segment } from "../sim/land"
-import { type Good, key, type Pos, round, type State, type Trade } from "../sim/model"
+import { type Good, key, type Pos, round, type State } from "../sim/model"
 import { inside } from "../sim/navigation"
 import { assign } from "../sim/production"
 import { fresh, Game, hour, reserve, Timer } from "../sim/settlement"
@@ -14,7 +15,9 @@ const el = <T extends HTMLElement = HTMLElement>(selector: string) => document.q
 function html(selector: string, value: string) {
   const target = el(selector)
   if (target.innerHTML !== value && target.dataset.value !== value) {
+    const expanded = Array.from(target.querySelectorAll("details[open]")).map((d) => d.id)
     target.innerHTML = value
+    for (const d of target.querySelectorAll("details")) if (expanded.includes(d.id)) d.open = true
     target.dataset.value = value
   }
 }
@@ -49,9 +52,6 @@ export class App {
     })
     root.addEventListener("change", (e) => {
       const target = e.target as HTMLSelectElement
-      const person = this.view.game.s.people.find((p) => p.id === Number(target.dataset.id))
-      if (person && target.dataset.trade)
-        person.priorities[target.dataset.trade as Trade] = Number(target.value)
       const game = this.view.game,
         data = target.dataset,
         value = Number(target.value)
@@ -59,7 +59,7 @@ export class App {
       if (data.staff) assign(game.s, value, Number(data.staff), Number(data.replace))
       if (data.center)
         assign(game.s, Number(data.center), value, Number(target.selectedOptions[0].dataset.replace) || 0)
-      if (person && data.secondary) person.secondary = !!value
+
       const z = game.s.zones.find((z) => z.id === Number(data.zone))
       if (z) game.zone(z, z.end, value, z.id)
       if (target.closest("aside")) {
@@ -111,7 +111,8 @@ export class App {
       this.moved = false
       this.startCamera = { x: v.x, y: v.y }
       this.hover(e)
-      if (v.tool && ["gather", "zone", "road", "erase"].includes(v.tool) && e.button === 0) v.drag = v.hover
+      if (v.tool && ["gather", "zone", "road", "erase", "reforest"].includes(v.tool) && e.button === 0)
+        v.drag = v.hover
     }
     canvas.onpointermove = (e) => {
       const v = this.view
@@ -141,12 +142,26 @@ export class App {
         } else this.toast(es.tooLarge)
       } else if (v.drag && v.hover && (v.tool === "road" || v.tool === "erase")) {
         for (const t of segment(v.drag, v.hover)) road(v.game.world, t, v.tool === "erase")
+      } else if (
+        v.drag &&
+        v.hover &&
+        v.tool === "reforest" &&
+        (Math.abs(v.hover.x - v.drag.x) > 15 || Math.abs(v.hover.y - v.drag.y) > 15)
+      ) {
+        this.toast(es.groveSize)
       } else if (v.drag && v.hover) {
         let n = 0
-        for (let x = Math.min(v.drag.x, v.hover.x); x <= Math.max(v.drag.x, v.hover.x); x++)
-          for (let y = Math.min(v.drag.y, v.hover.y); y <= Math.max(v.drag.y, v.hover.y); y++)
-            if (v.game.designate({ x, y })) n++
-        this.toast(n ? `${es.marked} · ${n}` : es.none)
+        const spacing = v.tool === "reforest" ? 2 : 1
+        for (let x = Math.min(v.drag.x, v.hover.x); x <= Math.max(v.drag.x, v.hover.x); x += spacing)
+          for (let y = Math.min(v.drag.y, v.hover.y); y <= Math.max(v.drag.y, v.hover.y); y += spacing)
+            if (v.tool === "reforest" ? v.game.plant({ x, y }) : v.game.designate({ x, y })) n++
+        this.toast(
+          n
+            ? `${v.tool === "reforest" ? es.planted : es.marked} · ${n}`
+            : v.tool === "reforest"
+              ? es.unsuitable
+              : es.none,
+        )
       } else if (!this.moved && e.button === 0) this.click(v.point(e.clientX, e.clientY))
       this.down = undefined
       v.drag = undefined
@@ -163,14 +178,26 @@ export class App {
     if (v.hover && key(next) === key(v.hover)) return
     v.hover = next
     v.reason =
-      v.tool && v.tool !== "zone" && v.tool !== "road" && v.tool !== "erase" && v.tool !== "gather"
+      v.tool &&
+      v.tool !== "reforest" &&
+      v.tool !== "zone" &&
+      v.tool !== "road" &&
+      v.tool !== "erase" &&
+      v.tool !== "gather"
         ? v.game.placement(v.tool, v.hover)
         : null
   }
   private click(point: Pos) {
     const v = this.view,
       s = v.game.s
-    if (v.tool && v.tool !== "zone" && v.tool !== "road" && v.tool !== "erase" && v.tool !== "gather") {
+    if (
+      v.tool &&
+      v.tool !== "reforest" &&
+      v.tool !== "zone" &&
+      v.tool !== "road" &&
+      v.tool !== "erase" &&
+      v.tool !== "gather"
+    ) {
       const reason = v.game.placement(v.tool, round(point))
       if (reason) {
         this.toast(es[reason])
@@ -191,7 +218,12 @@ export class App {
       const object = s.sites.find((b) => inside(p, b)) ?? s.stores.find((t) => key(t) === key(p))
       v.active = person?.id ?? object?.id ?? 0
       if (!person)
-        v.selected = object ? p : v.game.world.item(v.resource(point)) ? v.resource(point) : undefined
+        v.selected =
+          object || s.plants[key(p)]
+            ? p
+            : v.game.world.item(v.resource(point))
+              ? v.resource(point)
+              : undefined
       this.pane = "object"
     }
     this.render()
@@ -390,7 +422,7 @@ export class App {
         const slot = this.entries[n || 0]
         if (!v.menu && !(await this.auto())) return
         try {
-          this.start(decode(slot.state), slot.state.version === 3 ? slot.id : "")
+          this.start(decode(slot.state), slot.state.version === 4 ? slot.id : "")
         } catch {
           this.toast(es.invalid)
         }
@@ -455,6 +487,25 @@ export class App {
       case "unzone":
         v.game.removeZone(n)
         break
+      case "alert": {
+        const report = diagnose(v.game.world, arg as Good)
+        this.clear()
+        if (report.problem) this.toast(es.problems[report.problem])
+        if (report.site) {
+          const b = s.sites.find((b) => b.id === report.site)
+          if (b) {
+            v.center(b)
+            v.active = b.id
+            this.pane = "object"
+          }
+        } else if (report.problem === "storage" || report.problem === "full") this.pane = "build"
+        else if (report.problem === "missing" || report.problem === "access") v.tool = "gather"
+        else {
+          this.pane = "automation"
+          v.managing = true
+        }
+        break
+      }
       case "automation":
       case "build":
       case "people":
@@ -497,7 +548,8 @@ export class App {
     const d = date(s.clock)
     html(
       "#inventory",
-      counts(reserve(s), true) + btn("people", String(s.people.length), "people", "", es.people),
+      counts(reserve(s), reports(v.game.world)) +
+        btn("people", String(s.people.length), "people", "", es.people),
     )
     html(
       "#date",
@@ -516,6 +568,7 @@ export class App {
           action === v.tool ||
           (action === "build" &&
             !!v.tool &&
+            v.tool !== "reforest" &&
             v.tool !== "zone" &&
             v.tool !== "road" &&
             v.tool !== "erase" &&
@@ -524,17 +577,19 @@ export class App {
       )
     }
     const hint =
-      v.tool === "zone"
-        ? es.zoneTip
-        : v.tool === "road" || v.tool === "erase"
-          ? `${es[v.tool]} · ${es.roadTip}`
-          : v.tool === "gather"
-            ? es.gatherTip
-            : v.tool
-              ? `${es[v.tool]} · ${es.buildTip}`
-              : !s.speed
-                ? es.paused
-                : ""
+      v.tool === "reforest"
+        ? es.plantTip
+        : v.tool === "zone"
+          ? es.zoneTip
+          : v.tool === "road" || v.tool === "erase"
+            ? `${es[v.tool]} · ${es.roadTip}`
+            : v.tool === "gather"
+              ? es.gatherTip
+              : v.tool
+                ? `${es[v.tool]} · ${es.buildTip}`
+                : !s.speed
+                  ? es.paused
+                  : ""
     html("#hint", hint + (v.tool ? small("close", "close", es.close) : ""))
     if (!this.pane) html("aside", "")
     else if (!el("aside").querySelector("input:focus,select:focus")) html("aside", panel(v, this.pane))

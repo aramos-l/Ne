@@ -1,5 +1,6 @@
 import {
   beds,
+  berryDays,
   capacity,
   centers,
   dailyFood,
@@ -7,17 +8,16 @@ import {
   empty,
   goods,
   growth,
-  growthDays,
   harvest,
   names,
   plans,
-  priority,
+  plantTime,
+  reapTime,
   roadSpeed,
   roadTime,
   sawTime,
   step,
   teardownTime,
-  trades,
   yieldPerField,
 } from "./content"
 import {
@@ -32,6 +32,8 @@ import {
   warehouse,
 } from "./economy"
 import { regrow } from "./land"
+import { converse, freeTime } from "./leisure"
+import { hour, phase, practice, profile, relaxing, skill, wakeDelay, workOrder } from "./life"
 import {
   dist,
   type Good,
@@ -45,11 +47,12 @@ import {
   type State,
   type Trade,
 } from "./model"
-import { inside, open, reachable, route, steps } from "./navigation"
+import { adjacent, inside, open, reachable, route, steps } from "./navigation"
 import {
   assign,
   cutTime,
   demand,
+  eligible,
   mills,
   outlet,
   pickupAmount,
@@ -58,6 +61,8 @@ import {
   rectangle,
   space,
   specialist,
+  supplyAreas,
+  target,
   workers,
 } from "./production"
 import { hash, seedOf, World } from "./world"
@@ -72,8 +77,7 @@ function newPerson(id: number, seed: string, p: Pos): Person {
     name: names[look],
     look,
     age: 21 + look,
-    trait: trades[look % 3],
-    priorities: { ...priority },
+    ...profile(seed, id),
     job: null,
     bag: empty(),
     hunger: 10,
@@ -81,7 +85,7 @@ function newPerson(id: number, seed: string, p: Pos): Person {
     home: 0,
     raw: 0,
     workplace: 0,
-    secondary: true,
+
     indoors: false,
     rest: 0,
     idle: 0,
@@ -90,7 +94,8 @@ function newPerson(id: number, seed: string, p: Pos): Person {
 export function fresh(seed: string): State {
   const founder = newPerson(1, seed, { x: 0, y: 0 })
   return {
-    version: 3,
+    version: 4,
+    plants: {},
     generator: 3,
     goals: empty(),
     gathered: empty(),
@@ -112,9 +117,7 @@ export function fresh(seed: string): State {
     events: [{ clock: 0, key: "found", detail: founder.name }],
   }
 }
-export function hour(clock: number) {
-  return (8 + (clock * 24) / day) % 24
-}
+export { hour }
 export function needs(b: Site, g: "wood" | "stone") {
   return plans[b.kind][g] - b.delivered[g]
 }
@@ -131,6 +134,14 @@ export class Game {
   private log(key: State["events"][number]["key"], detail: string) {
     this.s.events.unshift({ clock: this.s.clock, key, detail })
     if (this.s.events.length > 40) this.s.events.pop()
+  }
+  plant(p: Pos) {
+    const s = this.s,
+      k = key(p)
+    if (s.regrowth[k] || s.plants[k] || this.placement("fire", p)) return false
+    s.plants[k] = { id: s.next++, x: p.x, y: p.y, planted: null, work: 0 }
+    this.blocked.clear()
+    return true
   }
   zone(a: Pos, end: Pos, mill = 0, id = 0) {
     if (
@@ -177,6 +188,8 @@ export class Game {
     const s = this.s,
       b = s.sites.find((t) => t.id === id)
     if (b?.finished) return
+    const seed = Object.values(s.plants).find((t) => t.id === id && t.planted === null)
+    if (seed) delete s.plants[key(seed)]
     this.blocked.clear()
     s.orders = s.orders.filter((o) => o.id !== id)
     if (b) {
@@ -211,6 +224,12 @@ export class Game {
     s.sites.push(b)
     const reachable =
       free.length &&
+      Object.values(s.plants).every(
+        (t) =>
+          t.planted !== null ||
+          !adjacent(t, p, w, h) ||
+          steps.some((d) => open(this.world, { x: t.x + d.x, y: t.y + d.y })),
+      ) &&
       free.every((t) => route(this.world, free[0], t, 1, 1, true, 500)) &&
       s.people.every((a) => route(this.world, a, b, w, h)) &&
       s.stores.every((t) => s.sites.some((site) => same(site, t)) || route(this.world, s.people[0], t)) &&
@@ -236,6 +255,7 @@ export class Game {
       finished: false,
       crop: "prepare",
       growth: 0,
+      fieldWork: 0,
       pantry: 0,
       produce: 0,
       refused: [],
@@ -314,7 +334,7 @@ export class Game {
     amount = 0,
     source = 0,
   ) {
-    const path = this.path(p, to, action === "walk")
+    const path = this.path(p, to, action === "walk" || action === "shore")
     if (!path) return false
     p.job = { action, target, route: path, duration, progress: 0, source, item, amount }
     return true
@@ -322,7 +342,7 @@ export class Game {
   private transport(p: Person, g: Good) {
     const s = this.s
     const stores = this.storage(p, g)
-    if (g !== "food" && p.priorities.transport) {
+    if (g !== "food") {
       const sites = s.sites
         .filter((b) => !b.finished && needs(b, g) > 0 && !s.people.some((a) => a.job?.target === b.id))
         .sort(nearest(p))
@@ -331,9 +351,6 @@ export class Game {
         if (!path) continue
         const depot = stores[0]
         const toDepot = depot ? this.path(p, depot) : null
-        // Lower-priority builders leave long trips to a dedicated carrier.
-        if (toDepot && p.priorities.transport < p.priorities.gather && path.length > toDepot.length + 2)
-          continue
         if (toDepot && path.length > toDepot.length + 12 && dist(depot, b) < path.length) continue
         if (this.take(p, "deliver", b, b.id, 1.5, g, Math.min(p.bag[g], needs(b, g)))) return
       }
@@ -385,10 +402,7 @@ export class Game {
   private collect(p: Person, item?: Good, mill?: Site) {
     const s = this.s
     const authorized = (id: number) =>
-      !id ||
-      s.zones.some(
-        (z) => z.id === id && (mill ? z.mill === mill.id : !p.workplace || !z.mill || z.mill === p.workplace),
-      )
+      !id || s.zones.some((z) => z.id === id && (mill ? z.mill === mill.id : eligible(p, z.mill)))
     const reserved = (id: number) => s.people.some((a) => a.job?.target === id)
     const candidates = s.orders.filter(
       (o) =>
@@ -418,20 +432,17 @@ export class Game {
     const building = item !== "food" && s.sites.some((b) => !b.finished && needs(b, item) > 0)
     if (!building && space(s, item) < harvest[item].amount) return false
     const nearby: (Pos & { zone: number })[] = []
-    const zones =
-      item === "wood"
-        ? s.zones.filter((z) => authorized(z.id))
-        : [{ x: -14, y: -14, end: { x: 14, y: 14 }, id: 0 }]
+    const zones = supplyAreas(s, item).filter((z) => authorized(z.id))
     const taken = new Set(s.orders.map(key))
     for (const z of zones) {
       if (!mill && "mill" in z && z.mill) {
         const team = workers(s, Number(z.mill)).filter(
-          (a) => a !== p && a.priorities.gather && !a.rest && (!a.job || a.job.action === "walk"),
+          (a) => a !== p && !a.rest && (!a.job || a.job.action === "walk"),
         )
         if (team.length && deficit <= team.length * harvest.wood.amount) continue
       }
       for (const t of rectangle(z, z.end)) {
-        if (!taken.has(key(t)) && this.world.item(t) === item) {
+        if (!taken.has(key(t)) && this.world.item(t) === item && (item !== "wood" || this.world.mature(t))) {
           nearby.push({ ...t, zone: z.id })
           taken.add(key(t))
         }
@@ -459,9 +470,29 @@ export class Game {
     }
     return false
   }
+  private seed(p: Person) {
+    const s = this.s
+    for (const t of Object.values(s.plants)
+      .filter((t) => t.planted === null && !this.blocked.has(t.id))
+      .sort(nearest(p))) {
+      if (s.people.some((a) => a.job?.target === t.id)) continue
+      if (this.take(p, "plant", t, t.id, plantTime - t.work)) return true
+      this.blocked.add(t.id)
+    }
+    return false
+  }
   private work(p: Person, trade: Trade) {
     const s = this.s
-    if (trade === "gather") return this.collect(p) || goods.some((g) => this.collect(p, g))
+    if (trade === "gather") {
+      // Satisfy outstanding site costs before cutting extra stock.
+      const supplies = (g: Good) => g !== "food" && demand(s, g) > target(s, g)
+      return (
+        this.collect(p) ||
+        goods.some((g) => supplies(g) && this.collect(p, g)) ||
+        this.seed(p) ||
+        goods.some((g) => !supplies(g) && this.collect(p, g))
+      )
+    }
     if (trade === "build") {
       for (const b of s.sites)
         if (
@@ -480,7 +511,9 @@ export class Game {
           this.blocked.add(t.id)
         }
     }
-    for (const b of s.sites) {
+    for (const b of [...s.sites].sort(
+      (a, b) => Number(!!b.fieldWork || !!b.work) - Number(!!a.fieldWork || !!a.work) || nearest(p)(a, b),
+    )) {
       if (b.demolition !== null) continue
       if (s.people.some((a) => a.job?.target === b.id)) continue
       if (trade === "farm" && b.finished && b.kind === "field" && b.crop !== "grow") {
@@ -489,7 +522,17 @@ export class Game {
           if (this.take(p, "carryCrop", b, b.id, 1.5, "food", Math.min(capacity, b.produce))) return true
           continue
         }
-        if (this.take(p, b.crop === "ripe" ? "reap" : b.crop, b, b.id, 9, "food")) return true
+        if (
+          this.take(
+            p,
+            b.crop === "ripe" ? "reap" : b.crop,
+            b,
+            b.id,
+            (b.crop === "ripe" ? reapTime : 9) - b.fieldWork,
+            "food",
+          )
+        )
+          return true
       }
       if ((trade !== "build" && trade !== "transport") || b.finished) continue
       if (!needs(b, "wood") && !needs(b, "stone")) {
@@ -541,14 +584,20 @@ export class Game {
   private needsSleep(p: Person, home?: Site) {
     const speed = p.raw || goods.some((g) => p.bag[g]) ? 1 : 1.5
     const trip = home ? dist(p, home) / speed : 0
-    return p.energy <= 15 + trip * 0.23 || (hour(this.s.clock) >= 22 && p.energy < 65)
+    const now = this.s.clock
+    return (
+      p.energy <= 15 + trip * 0.21 ||
+      phase(p, now) === "sleep" ||
+      phase(p, now + Math.min(trip + 1, day / 8)) === "sleep"
+    )
   }
   private plan(p: Person) {
     const s = this.s,
       home = s.sites.find((b) => b.id === p.home)
     if (this.needsSleep(p, home)) {
+      if (p.hunger >= 41 && this.meal(p, home)) return
       if (home && this.take(p, "return", home, home.id, 1)) return
-      p.rest = 26
+      p.rest = wakeDelay(p, s.clock)
       return
     }
     const mill = specialist(s, p)
@@ -568,29 +617,40 @@ export class Game {
     }
     const cargo = goods.find((g) => p.bag[g] > 0)
     if (cargo) return this.transport(p, cargo)
-    if (p.hunger >= 50 && this.meal(p, home)) return
-    if (home && this.refill(p, home)) return
-    if (mill && p.priorities.gather && this.collect(p, "wood", mill)) return
-    if (!mill || p.secondary) {
-      if (p.priorities.gather && p.hunger >= 42 && reserve(s).food === 0 && this.collect(p, "food")) return
-      const ranked: Trade[] = ["build", "farm", "transport", "gather"]
-      ranked.sort((a, b) => p.priorities[b] - p.priorities[a])
-      for (const trade of ranked) if (p.priorities[trade] && this.work(p, trade)) return
+    const when = phase(p, s.clock)
+    const mealTime = when === "morning" || when === "lunch" || (when === "evening" && hour(s.clock) >= 19)
+    if (p.hunger >= (mealTime ? 39 : 62) && this.meal(p, home)) return
+    if (home && (when !== "work" || home.pantry < dailyFood) && this.refill(p, home)) return
+    if (p.hunger >= 55 && reserve(s).food === 0 && this.collect(p, "food")) return
+    // Allow a short commute before the start of each shift.
+    const commute = Math.min(5, 2 + p.traits.duty * 3)
+    const starts = when !== "work" && phase(p, s.clock + commute) === "work"
+    if (when === "work" || starts) {
+      const hungry = p.hunger >= 36 && reserve(s).food <= s.people.length
+      if (hungry && this.work(p, "farm")) {
+        p.lastWork.farm = s.clock
+        return
+      }
+      if (hungry && this.collect(p, "food")) {
+        p.lastWork.gather = s.clock
+        return
+      }
+      // With no generalist, rotate back to essential jobs between batches.
+      const cover =
+        mill &&
+        s.people.every((a) => a.workplace) &&
+        p.lastWork.gather > Math.max(p.lastWork.farm, p.lastWork.build, p.lastWork.transport)
+      if (mill && !cover && (this.collect(p, "wood", mill) || this.seed(p))) {
+        p.lastWork.gather = s.clock
+        return
+      }
+      for (const trade of workOrder(s, p))
+        if (this.work(p, trade)) {
+          p.lastWork[trade] = s.clock
+          return
+        }
     }
-    const r = hash(p.id, Math.floor(s.clock), this.world.seed)
-    const fire = s.sites.find((b) => b.kind === "fire" && b.finished && b.demolition === null)
-    if (
-      fire &&
-      (hour(s.clock) > 18 || hour(s.clock) < 6) &&
-      r < 0.6 &&
-      this.take(p, "visit", fire, fire.id, 9)
-    )
-      return
-    const dest = {
-      x: (home?.x ?? 0) + Math.floor(r * 7) - 3,
-      y: (home?.y ?? 0) + Math.floor(((r * 59) % 1) * 5) - 2,
-    }
-    if (!open(this.world, dest) || !this.take(p, "walk", dest, 0, 2)) p.idle = 3
+    freeTime(this.world, p, (action, to, id, duration) => this.take(p, action, to, id, duration))
   }
   private finish(p: Person, j: Job) {
     const s = this.s,
@@ -598,16 +658,27 @@ export class Game {
     const t = s.stores.find((t) => t.id === (j.source || j.target))
     const g = j.item
     p.job = null
+    if (b && ["prepare", "sow", "reap"].includes(j.action)) b.fieldWork = 0
     switch (j.action) {
+      case "plant": {
+        const t = Object.values(s.plants).find((a) => a.id === j.target)
+        if (t) {
+          t.planted = s.clock
+          t.work = plantTime
+        }
+        break
+      }
       case "collect": {
         const o = s.orders.find((t) => t.id === j.target)
         if (!o || this.world.item(o) !== g) return
         this.blocked.clear()
         const n = quantity(s, o, g)
         s.gathered[g] += n
-        s.cleared[key(o)] = g
-        if (g !== "stone")
-          s.regrowth[key(o)] = s.clock + day * growthDays[g] * (1 + hash(o.x, o.y, this.world.seed) * 0.45)
+        if (s.plants[key(o)]) delete s.plants[key(o)]
+        else s.cleared[key(o)] = g
+        if (g === "food")
+          s.regrowth[key(o)] = s.clock + day * berryDays * (1 + hash(o.x, o.y, this.world.seed) * 0.45)
+        else delete s.regrowth[key(o)]
         if (g === "wood") p.raw = n
         else p.bag[g] += n
         s.orders = s.orders.filter((t) => t !== o)
@@ -659,7 +730,7 @@ export class Game {
       case "return":
         if (b && b.id === p.home) {
           p.indoors = true
-          p.rest = 26
+          p.rest = wakeDelay(p, s.clock)
         }
         break
       case "dismantle":
@@ -722,6 +793,7 @@ export class Game {
         else if (t && t.stock.food > 0) t.stock.food--
         else break
         s.eaten++
+        p.sated = Math.max(0, 50 - p.hunger)
         p.hunger = Math.max(0, p.hunger - 50)
         break
       case "walk":
@@ -737,7 +809,11 @@ export class Game {
     }
   }
   private advance(p: Person) {
-    p.hunger = Math.min(100, p.hunger + (step * dailyFood * 50) / day)
+    const hunger = (step * dailyFood * 50) / day
+    p.hunger = Math.min(100, p.hunger + Math.max(0, hunger - p.sated))
+    p.sated = Math.max(0, p.sated - hunger)
+    p.leisure = Math.max(0, p.leisure - step * 0.11)
+    p.strain = Math.max(0, p.strain - step * 0.15)
     if (p.rest > 0) {
       p.energy = Math.min(100, p.energy + step * 3.5)
       p.rest = Math.max(0, p.rest - step)
@@ -751,13 +827,33 @@ export class Game {
     if (!p.job) this.plan(p)
     const j = p.job
     if (!j) return
-    p.energy = Math.max(0, p.energy - step * 0.23)
+    const atRest = relaxing(j) && !j.route.length
+    if (atRest) {
+      p.leisure = Math.min(100, p.leisure + step * 0.9)
+      p.energy = Math.min(100, p.energy + step * (j.action === "homeTime" ? 0.35 : 0.12))
+    } else {
+      p.energy = Math.max(0, p.energy - step * (0.32 - 0.12 * p.traits.vigor))
+      if (skill(j)) p.strain = Math.min(100, p.strain + step * 0.38)
+    }
     if (!["return", "arrive"].includes(j.action) && Math.round(this.s.clock / step) % 10 === 0) {
       const home = this.s.sites.find((b) => b.id === p.home)
+      const remain = j.duration - j.progress
+      const soon = remain + j.route.length < 3 + 6 * p.traits.duty
+      const off = phase(p, this.s.clock) !== "work" && phase(p, this.s.clock + 5) !== "work"
+      const resumable = ["collect", "build", "dismantle", "road", "plant", "reap", "prepare", "sow"].includes(
+        j.action,
+      )
+      const subsistence =
+        j.action === "collect" && j.item === "food" && p.hunger >= 55 && reserve(this.s).food === 0
+      // A long approach need not be abandoned for a short lunch break.
+      const commuting = j.route.length > 0 && phase(p, this.s.clock) === "lunch"
+      const breakTime = off && resumable && !subsistence && !commuting
+      const urgent = p.hunger > 78 && (resumable || relaxing(j)) && reserve(this.s).food > 0
       if (
-        this.needsSleep(p, home) &&
-        (j.route.length > 4 ||
-          (["collect", "build", "dismantle", "visit"].includes(j.action) && j.duration - j.progress > 4))
+        j.action !== "chat" &&
+        j.action !== "eat" &&
+        !soon &&
+        (this.needsSleep(p, home) || breakTime || urgent)
       ) {
         p.job = null
         return
@@ -787,13 +883,19 @@ export class Game {
       }
       return
     }
-    const trade =
-      j.action === "collect" || j.action === "saw"
-        ? "gather"
-        : ["sow", "reap", "prepare"].includes(j.action)
-          ? "farm"
-          : "build"
-    const amount = step * (p.hunger >= 85 ? 0.72 : 1) * (p.trait === trade ? 1.12 : 1)
+    if (j.action === "chat") {
+      converse(this.world, p, j)
+      return
+    }
+    const amount = practice(p, j)
+    if (j.action === "plant") {
+      const t = Object.values(this.s.plants).find((t) => t.id === j.target)
+      if (t) t.work += amount
+    }
+    if (["reap", "prepare", "sow"].includes(j.action)) {
+      const b = this.s.sites.find((b) => b.id === j.target)
+      if (b) b.fieldWork += amount
+    }
     const boost = professionalSpeed(this.s, p, j)
     j.progress += amount * boost
     if (j.action === "road") {

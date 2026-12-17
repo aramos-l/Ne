@@ -17,9 +17,9 @@ export const harvest = {
   stone: { time: 36, amount: 4 },
   food: { time: 7, amount: 5 },
 }
-export const growth = day * 2
+export const growth = day * 1.75
 export const capacity = 5
-export const priority = { gather: 2, build: 2, farm: 2, transport: 2 }
+
 export const empty = () => ({ wood: 0, stone: 0, food: 0 })
 export const names = [
   "Lía",
@@ -48,4 +48,11 @@ export const centers = {
 export const sawTime = 10
 export const roadSpeed = 1.25
 export const roadTime = 4
-export const growthDays = { wood: 6, food: 4 }
+export const berryDays = 4
+export const routine = { wake: 6, start: 8, lunch: 12, resume: 13, end: 17, bed: 22 }
+export const laborRate = 1.85
+export const learningBonus = 0.22
+export const forestYear = day * seasonDays * 4
+export const maturity = forestYear * 3
+export const plantTime = 12
+export const reapTime = plans.field.w * plans.field.h * 4 + yieldPerField * 1.6

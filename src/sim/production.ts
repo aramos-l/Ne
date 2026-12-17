@@ -1,4 +1,4 @@
-import { capacity, centers, goods, harvest, plans, sawTime, yieldPerField } from "./content"
+import { capacity, centers, goods, harvest, maturity, plans, sawTime, yieldPerField } from "./content"
 import { reserve, room } from "./economy"
 import { type Good, key, type Person, type Pos, type Site, type State } from "./model"
 
@@ -44,14 +44,20 @@ export function* rectangle(a: Pos, b: Pos) {
     for (let y = Math.min(a.y, b.y); y <= Math.max(a.y, b.y); y++) yield { x, y }
 }
 export const quantity = (s: State, p: Pos, item: Good) =>
-  item === "wood" && s.regrowth[key(p)] && !s.cleared[key(p)] ? 2 : harvest[item].amount
+  item === "wood" &&
+  ((s.regrowth[key(p)] && !s.cleared[key(p)]) ||
+    s.clock - (s.plants[key(p)]?.planted ?? -maturity) < maturity)
+    ? 2
+    : harvest[item].amount
 export const cutTime = (item: Good) => harvest[item].time - (item === "wood" ? sawTime : 0)
 
 export function demand(s: State, item: Good, ignore = 0) {
   const stock = reserve(s)[item]
   let pending = 0
   for (const p of s.people) pending += p.bag[item] + (item === "wood" ? p.raw : 0)
-  for (const o of s.orders) if (o.id !== ignore && o.item === item) pending += quantity(s, o, item)
+  for (const o of s.orders)
+    if (o.id !== ignore && o.item === item && (o.auto || s.people.some((p) => p.job?.target === o.id)))
+      pending += quantity(s, o, item)
   const need = item === "food" ? 0 : s.sites.reduce((n, b) => n + plans[b.kind][item] - b.delivered[item], 0)
   const crops =
     item === "food"
@@ -86,7 +92,7 @@ export const pickupAmount = (s: State, b: Site) =>
   )
 export function millState(s: State, b: Site) {
   if (!workers(s, b.id).length) return "staff"
-  if (!workers(s, b.id).some((p) => p.priorities.gather)) return "disabled"
+
   if (
     s.people.some(
       (p) => p.workplace === b.id && (p.raw || (p.job?.action === "collect" && p.job.item === "wood")),
@@ -94,7 +100,8 @@ export function millState(s: State, b: Site) {
   )
     return "working"
   if (demand(s, "wood") <= 0) return "enough"
-  if (!s.zones.some((z) => z.mill === b.id)) return "zone"
+  if (!s.zones.some((z) => !z.mill || z.mill === b.id) && !s.orders.some((o) => o.item === "wood" && !o.auto))
+    return "zone"
   if (
     !outlet(s, "wood") ||
     (space(s, "wood") < capacity &&
@@ -103,3 +110,9 @@ export function millState(s: State, b: Site) {
     return "space"
   return "waiting"
 }
+export function supplyAreas(s: State, item: Good) {
+  return item === "wood" ? s.zones : [{ x: -14, y: -14, end: { x: 14, y: 14 }, id: 0, mill: 0 }]
+}
+
+export const eligible = (worker: Person, mill: number) =>
+  !worker.workplace || !mill || worker.workplace === mill

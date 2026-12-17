@@ -6,7 +6,7 @@ import { open } from "../src/sim/navigation"
 import { fresh, Game, reserve, Timer } from "../src/sim/settlement"
 
 const create = () => new Game(fresh("Valle"))
-function until(g: Game, condition: () => boolean, max = 20000) {
+function until(g: Game, condition: () => boolean, max = 40000) {
   for (let i = 0; i < max; i++) {
     if (condition()) return
     g.tick()
@@ -100,14 +100,13 @@ test("La misma semilla reproduce terreno y recursos con cualquier orden de visit
     points.map((p) => trace(c, p)),
   )
 })
-test("La persona recupera una orden al reactivar su oficio", () => {
+test("La persona retoma una orden al volver la jornada", () => {
   const g = create()
-  g.s.people[0].priorities.gather = 0
+  g.s.clock = 160
   const point = { x: -3, y: 2 }
   g.designate(point)
   for (let i = 0; i < 500; i++) g.tick()
   assert.equal(reserve(g.s).stone, 0)
-  g.s.people[0].priorities.gather = 3
   until(g, () => reserve(g.s).stone === 4)
   assert.equal(g.world.item(point), undefined)
 })
@@ -133,7 +132,7 @@ test("El fundador puede establecer una comunidad sin recursos gratuitos en disti
     const g = new Game(fresh(`Ne-test-${i}`))
     g.zone({ x: -6, y: -6 }, { x: 6, y: 6 })
     assert.ok(g.place("hut", { x: 1, y: -1 }))
-    until(g, () => g.s.events.some((e) => e.key === "arrived"), 18000)
+    until(g, () => g.s.events.some((e) => e.key === "arrived"), 27000)
     assert.ok(g.s.clock > 750)
     assert.equal(g.s.people.length, 2)
     assert.notEqual(g.s.people[0].look, g.s.people[1].look)

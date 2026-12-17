@@ -42,7 +42,7 @@ test("Una partida real de formato 2 conserva su generador y las cuatro construcc
   const raw = JSON.parse(readFileSync("tests/fixtures/v0.1.1.json", "utf8"))
   const s = decode(raw)
   assert.equal(s.generator, 2)
-  assert.equal(s.version, 3)
+  assert.equal(s.version, 4)
   assert.deepEqual(s.cleared, raw.cleared)
   assert.equal(s.sites.length, 4)
   assert.deepEqual(s.stores, raw.stores)
@@ -135,6 +135,7 @@ test("La ventaja del leñador se aplica tanto a la tala como a la preparación. 
     const increments = []
     for (const action of ["collect", "saw"]) {
       until(g, () => p.job?.action === action && p.job.route.length === 0)
+      p.skills.wood = 0.1
       const previous = p.job?.progress ?? 0
       g.tick()
       increments.push((p.job?.progress ?? 0) - previous)
@@ -171,7 +172,7 @@ test("Dos centros coordinan la reserva sin sumarla. Cambio de puesto y demolici�
   assert.ok(assign(s, r.id, a.id, q.id))
   assert.equal(q.workplace, 0)
   assert.ok(assign(s, r.id, b.id))
-  q.priorities.gather = 0
+
   g.zone(tree, tree, a.id)
   g.zone({ x: 4, y: -3 }, { x: 4, y: -3 }, b.id)
   g.goal("wood", 10, a.id)
@@ -193,22 +194,14 @@ test("Dos centros coordinan la reserva sin sumarla. Cambio de puesto y demolici�
   assert.equal(reserve(s).stone + s.people.reduce((n, a) => n + a.bag.stone, 0), 3)
   assert.deepEqual(decode(s), s)
 })
-test("Las prioridades y el permiso de trabajos secundarios controlan las órdenes generales", () => {
+test("Un leñador sin demanda colabora en la recolección general", () => {
   const g = game(),
     s = g.s,
     p = s.people[0],
     b = mill(g)
   assign(s, p.id, b.id)
-  p.secondary = false
   s.stores[0].stock.food = 10
   g.designate({ x: -3, y: 2 })
-  advance(g, 50)
-  assert.equal(s.gathered.stone, 0)
-  p.secondary = true
-  p.priorities.gather = 0
-  advance(g, 45)
-  assert.equal(s.gathered.stone, 0)
-  p.priorities.gather = 3
   until(g, () => s.gathered.stone === 4)
   assert.ok(assign(s, p.id, 0))
   assert.equal(p.workplace, 0)
@@ -242,12 +235,15 @@ test("Regeneración por reloj, crecimiento y exclusión de caminos incluso al re
   advance(g, day * 10)
   advance(restored, day * 10)
   assert.equal(g.world.item({ x: 3, y: 2 }), "food")
+  assert.equal(g.world.item(tree), undefined)
+  assert.ok(g.plant(tree))
+  advance(g, day * 22)
   assert.equal(g.world.item(tree), "wood")
   assert.equal(quantity(s, tree, "wood"), 2)
   assert.equal(restored.world.item(tree), undefined)
   assert.ok(restored.s.roads[k].done)
   assert.deepEqual(decode(s), s)
-  advance(g, day * 6)
+  advance(g, day * 28)
   assert.equal(quantity(s, tree, "wood"), 5)
 })
 test("Los caminos requieren obra y modifican el coste de navegación y desplazamiento", () => {
@@ -283,7 +279,7 @@ test("Los caminos requieren obra y modifican el coste de navegación y desplazam
 test("De un fundador a diez habitantes sin inventarios gratuitos, con cinco hogares, agricultura y trabajo especializado", () => {
   const g = game(),
     s = g.s
-  const zone = g.zone({ x: -10, y: -10 }, { x: 12, y: 12 })
+  const zone = g.zone({ x: -17, y: -17 }, { x: 17, y: 17 })
   assert.ok(zone)
   g.goal("food", 35)
   const types: Kind[] = [
@@ -304,7 +300,9 @@ test("De un fundador a diez habitantes sin inventarios gratuitos, con cinco hoga
   for (let x = -8; x < 9; x++) for (let y = -8; y < 9; y++) pos.push({ x, y })
   pos.sort((a, b) => Math.hypot(a.x, a.y) - Math.hypot(b.x, b.y))
   const arrivals = new Set<number>()
-  for (let i = 0; i < (34 * day) / step; i++) {
+  let sustained = 0
+  const activities = new Set<string>()
+  for (let i = 0; i < (64 * day) / step; i++) {
     if (i % 300 === 0 && types.length && s.sites.filter((b) => !b.finished).length < 2) {
       for (const a of pos)
         if (g.place(types[0], a)) {
@@ -319,6 +317,19 @@ test("De un fundador a diez habitantes sin inventarios gratuitos, con cinco hoga
     }
     g.tick()
     for (const p of s.people) if (p.job?.action === "arrive" && p.job.route.length) arrivals.add(p.id)
+    if (s.people.length === 10 && i % 10 === 0) {
+      for (const p of s.people) {
+        if (p.job && !p.job.route.length) activities.add(p.job.action)
+        if (p.indoors) activities.add("sleep")
+      }
+      if (
+        s.sites.every((b) => b.finished) &&
+        s.people.every((p) => p.home && p.hunger < 85) &&
+        reserve(s).food >= 20
+      )
+        sustained++
+      else sustained = 0
+    }
     if (i % 1000 === 0) {
       assert.deepEqual(decode(JSON.parse(JSON.stringify(s))), s)
       for (const item of goods) {
@@ -332,6 +343,10 @@ test("De un fundador a diez habitantes sin inventarios gratuitos, con cinco hoga
       }
     }
   }
+  assert.ok(sustained >= day * 10)
+  for (const a of ["chat", "walk", "homeTime", "shore", "eat", "stock", "return", "sleep", "reap"])
+    assert.ok(activities.has(a), a)
+  assert.ok(s.people.every((p) => Object.keys(p.affinity).length))
   assert.equal(arrivals.size, 9)
   assert.equal(s.people.length, 10)
   assert.equal(new Set(s.people.map((p) => p.name)).size, 10)
