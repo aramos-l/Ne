@@ -1,8 +1,10 @@
 import { tile } from "../art/brush"
 import { type Tool, View } from "../art/view"
 import { decode, download, list, remove, type Slot, save, slotId, upload } from "../save"
+import { road, segment } from "../sim/land"
 import { type Good, key, type Pos, round, type State, type Trade } from "../sim/model"
 import { inside } from "../sim/navigation"
+import { assign } from "../sim/production"
 import { fresh, Game, hour, reserve, Timer } from "../sim/settlement"
 import { date, es } from "./es"
 import { icon } from "./icons"
@@ -50,6 +52,20 @@ export class App {
       const person = this.view.game.s.people.find((p) => p.id === Number(target.dataset.id))
       if (person && target.dataset.trade)
         person.priorities[target.dataset.trade as Trade] = Number(target.value)
+      const game = this.view.game,
+        data = target.dataset,
+        value = Number(target.value)
+      if (data.goal) game.goal(data.goal as Good, value, Number(data.mill))
+      if (data.staff) assign(game.s, value, Number(data.staff), Number(data.replace))
+      if (data.center)
+        assign(game.s, Number(data.center), value, Number(target.selectedOptions[0].dataset.replace) || 0)
+      if (person && data.secondary) person.secondary = !!value
+      const z = game.s.zones.find((z) => z.id === Number(data.zone))
+      if (z) game.zone(z, z.end, value, z.id)
+      if (target.closest("aside")) {
+        target.blur()
+        this.render()
+      }
       if (target.id === "zoom") {
         this.initialZoom = Number(target.value)
         if (!this.view.menu) this.view.target = this.initialZoom
@@ -95,7 +111,7 @@ export class App {
       this.moved = false
       this.startCamera = { x: v.x, y: v.y }
       this.hover(e)
-      if (v.tool === "gather" && e.button === 0) v.drag = v.hover
+      if (v.tool && ["gather", "zone", "road", "erase"].includes(v.tool) && e.button === 0) v.drag = v.hover
     }
     canvas.onpointermove = (e) => {
       const v = this.view
@@ -115,7 +131,17 @@ export class App {
       if (!this.down) return
       this.hover(e)
       const v = this.view
-      if (v.drag && v.hover) {
+      if (v.drag && v.hover && v.tool === "zone") {
+        const z = v.game.zone(v.drag, v.hover, v.zoneMill, v.zoneId)
+        if (z) {
+          this.clear()
+          this.pane = "automation"
+          v.managing = true
+          this.render()
+        } else this.toast(es.tooLarge)
+      } else if (v.drag && v.hover && (v.tool === "road" || v.tool === "erase")) {
+        for (const t of segment(v.drag, v.hover)) road(v.game.world, t, v.tool === "erase")
+      } else if (v.drag && v.hover) {
         let n = 0
         for (let x = Math.min(v.drag.x, v.hover.x); x <= Math.max(v.drag.x, v.hover.x); x++)
           for (let y = Math.min(v.drag.y, v.hover.y); y <= Math.max(v.drag.y, v.hover.y); y++)
@@ -136,12 +162,15 @@ export class App {
     const next = v.tool === "gather" ? v.resource(p) : round(p)
     if (v.hover && key(next) === key(v.hover)) return
     v.hover = next
-    v.reason = v.tool && v.tool !== "gather" ? v.game.placement(v.tool, v.hover) : null
+    v.reason =
+      v.tool && v.tool !== "zone" && v.tool !== "road" && v.tool !== "erase" && v.tool !== "gather"
+        ? v.game.placement(v.tool, v.hover)
+        : null
   }
   private click(point: Pos) {
     const v = this.view,
       s = v.game.s
-    if (v.tool && v.tool !== "gather") {
+    if (v.tool && v.tool !== "zone" && v.tool !== "road" && v.tool !== "erase" && v.tool !== "gather") {
       const reason = v.game.placement(v.tool, round(point))
       if (reason) {
         this.toast(es[reason])
@@ -172,6 +201,10 @@ export class App {
     if (e.ctrlKey || e.altKey || e.metaKey) return
     if (k === "escape") {
       this.close()
+      return
+    }
+    if (e.target instanceof HTMLInputElement && e.target.dataset.goal && k === "enter") {
+      e.target.blur()
       return
     }
     if (this.modal === "new" && k === "enter" && e.target instanceof HTMLInputElement) {
@@ -267,6 +300,8 @@ export class App {
     this.pane = ""
     this.view.hover = undefined
     this.view.tool = null
+    this.view.managing = false
+    this.view.zoneId = this.view.zoneMill = 0
     this.view.selected = undefined
     this.view.active = 0
     this.view.drag = undefined
@@ -355,7 +390,7 @@ export class App {
         const slot = this.entries[n || 0]
         if (!v.menu && !(await this.auto())) return
         try {
-          this.start(decode(slot.state), slot.state.version === 2 ? slot.id : "")
+          this.start(decode(slot.state), slot.state.version === 3 ? slot.id : "")
         } catch {
           this.toast(es.invalid)
         }
@@ -407,6 +442,20 @@ export class App {
         }
         break
       }
+      case "zone":
+      case "redraw": {
+        const z = a === "redraw" ? s.zones.find((z) => z.id === n) : undefined
+        this.clear()
+        v.tool = "zone"
+        v.managing = true
+        v.zoneId = z?.id ?? 0
+        v.zoneMill = z?.mill ?? n
+        break
+      }
+      case "unzone":
+        v.game.removeZone(n)
+        break
+      case "automation":
       case "build":
       case "people":
       case "food":
@@ -414,6 +463,7 @@ export class App {
         const show = this.pane !== a
         this.clear()
         if (show) this.pane = a
+        v.managing = this.pane === "automation"
         break
       }
       case "gather":
@@ -464,22 +514,30 @@ export class App {
         action === `speed:${s.speed}` ||
           action === this.pane ||
           action === v.tool ||
-          (action === "build" && !!v.tool && v.tool !== "gather") ||
+          (action === "build" &&
+            !!v.tool &&
+            v.tool !== "zone" &&
+            v.tool !== "road" &&
+            v.tool !== "erase" &&
+            v.tool !== "gather") ||
           (action === "pause" && !s.speed),
       )
     }
     const hint =
-      v.tool === "gather"
-        ? es.gatherTip
-        : v.tool
-          ? `${es[v.tool]} · ${es.buildTip}`
-          : !s.speed
-            ? es.paused
-            : ""
+      v.tool === "zone"
+        ? es.zoneTip
+        : v.tool === "road" || v.tool === "erase"
+          ? `${es[v.tool]} · ${es.roadTip}`
+          : v.tool === "gather"
+            ? es.gatherTip
+            : v.tool
+              ? `${es[v.tool]} · ${es.buildTip}`
+              : !s.speed
+                ? es.paused
+                : ""
     html("#hint", hint + (v.tool ? small("close", "close", es.close) : ""))
     if (!this.pane) html("aside", "")
-    else if (this.pane !== "people" || !el("aside").contains(document.activeElement))
-      html("aside", panel(v, this.pane))
+    else if (!el("aside").querySelector("input:focus,select:focus")) html("aside", panel(v, this.pane))
     root.classList.toggle("placing", !!v.tool)
   }
 }

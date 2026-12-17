@@ -1,29 +1,12 @@
+import { basins } from "./basins"
 import { type Good, key, type Pos, type State } from "./model"
 export const chunkSize = 16
 export type Cell = Pos & { water: boolean; lush: number; resource?: Good; variant: number }
-export function seedOf(seed: string) {
-  let h = 2166136261
-  for (const c of seed) h = Math.imul(h ^ c.charCodeAt(0), 16777619)
-  return h
-}
-export function hash(x: number, y: number, seed: number) {
-  let h = Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(seed, 69069)
-  h = Math.imul(h ^ (h >>> 13), 1274126177)
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967296
-}
-function smooth(t: number) {
-  return t * t * (3 - 2 * t)
-}
-export function noise(x: number, y: number, s: number) {
-  const a = Math.floor(x),
-    b = Math.floor(y),
-    u = smooth(x - a),
-    v = smooth(y - b)
-  return (
-    (hash(a, b, s) * (1 - u) + hash(a + 1, b, s) * u) * (1 - v) +
-    (hash(a, b + 1, s) * (1 - u) + hash(a + 1, b + 1, s) * u) * v
-  )
-}
+
+import { hash, noise, seedOf } from "./noise"
+
+export { hash, noise, seedOf }
+
 const start: Record<string, Good> = {
   "-5,-4": "wood",
   "-3,-4": "wood",
@@ -50,12 +33,14 @@ const start: Record<string, Good> = {
 }
 export class World {
   readonly seed: number
+  private drainage: ReturnType<typeof basins>
   private opening = { ...start }
   private lake = { x: 0, y: 0, ratio: 1 }
   private chunks = new Map<string, Cell[]>()
   constructor(public state: State) {
     this.seed = seedOf(state.seed)
-    if (state.generator === 2) {
+    this.drainage = basins(this.seed)
+    if (state.generator >= 2) {
       const angle = hash(81, 35, this.seed) * Math.PI * 2
       this.lake = {
         x: 10 * Math.cos(angle),
@@ -75,6 +60,7 @@ export class World {
   // Continuous river edge, also used to paint the banks between tile centers.
   edge(x: number, y: number) {
     const s = this.seed
+    if (this.state.generator === 3) return this.drainage(x, y)
     if (this.state.generator === 2) {
       const low = noise(x / 14, y / 14, s + 72)
       const medium = noise(x / 6, y / 6, s - 15)
@@ -88,6 +74,9 @@ export class World {
     const d = Math.abs(x - river - 42 * Math.round((x - river) / 42))
     return d - 1.6 - noise(x / 4, y / 5, s + 34) * 1.2 + (noise(x * 1.3, y * 1.3, s + 11) - 0.5) * 0.45
   }
+  coast(x: number, y: number) {
+    return this.state.generator === 3 ? this.drainage(x, y, true) : 10
+  }
   private generate(x: number, y: number): Cell {
     const s = this.seed,
       variant = hash(x, y, s),
@@ -96,7 +85,8 @@ export class World {
     const cell: Cell = { x, y, water, lush, variant }
     if (water) return cell
     if (Math.abs(x) <= 5 && Math.abs(y) <= 4) cell.resource = this.opening[key(cell)]
-    else if (variant < 0.085 + lush ** 3 * 0.81) cell.resource = "wood"
+    else if (variant < (this.state.generator === 3 ? 0.03 + lush ** 4 * 0.88 : 0.085 + lush ** 3 * 0.81))
+      cell.resource = "wood"
     else if (hash(x, y, s - 6) < 0.052) cell.resource = "stone"
     else if (hash(x, y, s - 5) < 0.055) cell.resource = "food"
     return cell

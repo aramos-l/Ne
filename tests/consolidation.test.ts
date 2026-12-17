@@ -44,7 +44,7 @@ test("El archivo real de la v0.1 conserva geografía, inventarios, cultivos y ed
   const old = legacy(),
     s = decode(old)
   assert.equal(s.generator, 1)
-  assert.equal(s.version, 2)
+  assert.equal(s.version, 3)
   assert.deepEqual(s.cleared, old.cleared)
   assert.deepEqual(s.stores, old.stores)
   assert.deepEqual(
@@ -266,10 +266,11 @@ test("Las partidas antiguas conservan el porcentaje de crecimiento y el generado
   const restored = decode(JSON.parse(JSON.stringify(decode(raw))))
   assert.equal(restored.generator, 1)
   assert.equal(restored.sites.find((b) => b.kind === "field")?.growth, growth / 2)
-  assert.equal(fresh(raw.seed).generator, 2)
+  assert.equal(fresh(raw.seed).generator, 3)
 })
 test("Dos residentes y una parcela mantienen el balance alimentario durante veinte días", () => {
   const g = game()
+  g.zone({ x: -6, y: -6 }, { x: 6, y: 6 })
   for (const [kind, x, y] of [
     ["hut", 1, -1],
     ["field", -1, 2],
@@ -280,7 +281,7 @@ test("Dos residentes y una parcela mantienen el balance alimentario durante vein
   for (let i = 0; i < day * 200; i++) {
     g.tick()
     if (i % 300 === 0) {
-      const wild = Object.values(g.s.cleared).filter((item) => item === "food").length * 5
+      const wild = g.s.gathered.food
       assert.equal(total(g, "food") + g.s.eaten, wild + g.s.harvested)
       if (i > day * 70) assert.ok(g.s.people.every((p) => p.hunger < 85))
     }

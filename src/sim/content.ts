@@ -3,9 +3,10 @@ export const day = 300
 export const seasonDays = 4
 export const speeds = [0, 1, 2, 5, 10] as const
 export const goods = ["wood", "stone", "food"] as const
-export const trades = ["gather", "build", "farm"] as const
-export const kinds = ["fire", "hut", "store", "field"] as const
+export const trades = ["gather", "build", "farm", "transport"] as const
+export const kinds = ["fire", "hut", "store", "field", "mill"] as const
 export const plans = {
+  mill: { w: 2, h: 2, wood: 12, stone: 4, time: 42 },
   fire: { w: 1, h: 1, wood: 3, stone: 2, time: 12 },
   hut: { w: 2, h: 2, wood: 45, stone: 16, time: 135 },
   store: { w: 2, h: 2, wood: 10, stone: 4, time: 36 },
@@ -18,7 +19,7 @@ export const harvest = {
 }
 export const growth = day * 2
 export const capacity = 5
-export const priority = { gather: 2, build: 2, farm: 2 }
+export const priority = { gather: 2, build: 2, farm: 2, transport: 2 }
 export const empty = () => ({ wood: 0, stone: 0, food: 0 })
 export const names = [
   "Lía",
@@ -41,3 +42,10 @@ export const beds = 2
 export const storeLimit = 100
 export const salvageRate = 0.75
 export const teardownTime = 20
+export const centers = {
+  mill: { profession: "logger", slots: 2, item: "wood", limit: 10, speed: 1.5, tasks: ["collect", "saw"] },
+} as const
+export const sawTime = 10
+export const roadSpeed = 1.25
+export const roadTime = 4
+export const growthDays = { wood: 6, food: 4 }

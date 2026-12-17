@@ -12,6 +12,9 @@ const tile = z.object({ x: coord, y: coord })
 const inventory = z.object({ wood: count, stone: count, food: count })
 const target = tile.extend({ id: count })
 const building = target.extend({
+  output: count.default(0),
+  produced: count.default(0),
+  goal: count.default(0),
   kind: z.enum(kinds),
   delivered: inventory,
   work: number,
@@ -26,6 +29,9 @@ const building = target.extend({
 const job = z.object({
   action: z.enum([
     "collect",
+    "saw",
+    "pickup",
+    "road",
     "return",
     "supply",
     "stock",
@@ -61,32 +67,48 @@ const person = z.object({
   trait: z.enum(trades),
   x: z.number().min(-1e8).max(1e8),
   y: z.number().min(-1e8).max(1e8),
-  priorities: z.object({ gather: level, build: level, farm: level }),
+  priorities: z.object({ gather: level, build: level, farm: level, transport: level.default(2) }),
   job: job.nullable(),
   bag: inventory,
   hunger: number.max(100),
   energy: number.max(100),
+  raw: count.default(0),
+  workplace: count.default(0),
+  secondary: z.boolean().default(true),
   home: count.default(0),
   indoors: z.boolean().default(false),
   rest: number,
   idle: number,
 })
 export const schema = z.object({
-  version: z.literal(2),
-  generator: z.union([z.literal(1), z.literal(2)]),
+  version: z.literal(3),
+  generator: z.union([z.literal(1), z.literal(2), z.literal(3)]),
   harvested: count.default(0),
   eaten: count.default(0),
   seed: z.string().min(1).max(64),
   clock: number,
   next: count,
   speed: z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(5), z.literal(10)]),
-  people: z.array(person).min(1).max(2),
+  people: z.array(person).min(1),
+  goals: inventory.default({ wood: 0, stone: 0, food: 0 }),
+  zones: z.array(target.extend({ end: tile, mill: count })).default([]),
+  roads: z
+    .record(z.string(), target.extend({ done: z.boolean(), remove: z.boolean(), work: number }))
+    .default({}),
+  regrowth: z.record(z.string(), number).default({}),
+  gathered: inventory.default({ wood: 0, stone: 0, food: 0 }),
   sites: z.array(building).max(5000),
-  stores: z
-    .array(target.extend({ stock: inventory }))
-    .min(1)
-    .max(5001),
-  orders: z.array(target.extend({ item: z.enum(goods), progress: number.default(0) })).max(5000),
+  stores: z.array(target.extend({ stock: inventory })).max(5001),
+  orders: z
+    .array(
+      target.extend({
+        item: z.enum(goods),
+        progress: number.default(0),
+        auto: z.boolean().default(false),
+        zone: count.default(0),
+      }),
+    )
+    .max(5000),
   cleared: z.record(z.string().regex(/^-?\d+,-?\d+$/), z.enum(goods)),
   events: z
     .array(

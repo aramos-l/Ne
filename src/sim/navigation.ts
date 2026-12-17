@@ -1,4 +1,4 @@
-import { plans } from "./content"
+import { plans, roadSpeed } from "./content"
 import { dist, key, type Pos, round, type Site } from "./model"
 import type { World } from "./world"
 
@@ -37,13 +37,31 @@ export function route(world: World, start: Pos, to: Pos, w = 1, h = 1, exact = f
     }
     for (const d of steps) {
       const p = { x: cur.x + d.x, y: cur.y + d.y },
-        cost = cur.cost + 1
+        cost = cur.cost + (world.state.roads[key(p)]?.done ? 1 / roadSpeed : 1)
       if (cost >= (costs.get(key(p)) ?? Infinity) || !open(world, p)) continue
       costs.set(key(p), cost)
       const score =
-        cost + Math.max(to.x - p.x, 0, p.x - to.x - w + 1) + Math.max(to.y - p.y, 0, p.y - to.y - h + 1)
+        cost +
+        (Math.max(to.x - p.x, 0, p.x - to.x - w + 1) + Math.max(to.y - p.y, 0, p.y - to.y - h + 1)) /
+          roadSpeed
       queue.push({ ...p, cost, score, prev: cur })
     }
   }
   return null
+}
+
+export function reachable(world: World, start: Pos) {
+  const queue = [round(start)],
+    seen = new Set([key(queue[0])])
+  for (let i = 0; i < queue.length && i < 2400; i++) {
+    const a = queue[i]
+    for (const d of steps) {
+      const p = { x: a.x + d.x, y: a.y + d.y }
+      if (!seen.has(key(p)) && open(world, p)) {
+        seen.add(key(p))
+        queue.push(p)
+      }
+    }
+  }
+  return seen
 }

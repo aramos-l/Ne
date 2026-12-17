@@ -1,13 +1,15 @@
 import { growth, plans, teardownTime } from "../sim/content"
+import { segment } from "../sim/land"
 import { type Kind, key, type Person, type Pos, round, type Site } from "../sim/model"
 import { type Game, hour } from "../sim/settlement"
 import { hash } from "../sim/world"
 import { box, type Ctx, dice, light, line, oval, stamp, tau, tile } from "./brush"
 import { Ground } from "./ground"
+import { drawRoad, indicators } from "./infrastructure"
 import { bush, stone, stump, tree } from "./nature"
 import { building, fence, person, pile } from "./village"
 
-export type Tool = "gather" | Kind | null
+export type Tool = "gather" | "zone" | "road" | "erase" | Kind | null
 export class View {
   x = 0
   y = 0
@@ -18,6 +20,9 @@ export class View {
   drag?: Pos
   selected?: Pos
   active = 0
+  managing = false
+  zoneMill = 0
+  zoneId = 0
   tool: Tool = null
   reason: string | null = null
   motion = true
@@ -91,6 +96,9 @@ export class View {
     c.scale(this.zoom, this.zoom)
     c.translate(-this.x * tile, -this.y * tile)
     this.ground.draw(c, x0, y0, x1, y1)
+    for (let layer = 0; layer <= 1; layer++)
+      for (let x = x0; x <= x1; x++)
+        for (let y = y0; y <= y1; y++) if (s.roads[key({ x, y })]) drawRoad(c, s, x, y, layer)
     if (this.menu) {
       c.save()
       c.translate(110, 135)
@@ -147,13 +155,14 @@ export class View {
           if ((x === 0 && y === 0) || (x === 4 && y === 0)) item = "food"
         }
         if (!item) {
-          if (s.cleared[key(cell)] === "wood") add(px, py, () => stump(c))
+          if (!s.roads[key(cell)] && s.cleared[key(cell)] === "wood") add(px, py, () => stump(c))
           continue
         }
         add(px + Math.sin(v) * 6, py + 8 + Math.cos(v) * 5, () => {
           if (item === "wood") {
             if (!this.menu && s.people.some((a) => Math.abs(a.x - x) < 0.8 && a.y < y && a.y > y - 2))
               c.globalAlpha = 0.5
+            if (s.regrowth[key(cell)]) c.scale(0.54, 0.56)
             tree(c, v, t)
           } else stamp(c, item + v, (q) => (item === "stone" ? stone(q, v) : bush(q, v)))
         })
@@ -251,6 +260,7 @@ export class View {
       for (const b of s.sites) {
         const x = (b.x + (plans[b.kind].w - 1) / 2) * tile,
           y = b.y * tile
+        if (b.kind === "store" && this.zoom >= 0.85 && b.demolition === null) indicators(c, b, x, y - 22)
         if (b.demolition !== null) {
           box(c, "#734133", x - 22, y - 4, 44, 8, 4)
           box(c, "#ffbf74", x - 20, y - 2, (40 * b.demolition) / teardownTime, 4, 2)
@@ -289,8 +299,26 @@ export class View {
       if (b) rect(b.x, b.y, plans[b.kind].w, plans[b.kind].h)
       else rect(selected.x, selected.y, 1, 1)
     }
+    if (this.managing)
+      for (const z of this.game.s.zones) {
+        rect(
+          Math.min(z.x, z.end.x),
+          Math.min(z.y, z.end.y),
+          Math.abs(z.x - z.end.x) + 1,
+          Math.abs(z.y - z.end.y) + 1,
+        )
+        const x = Math.min(z.x, z.end.x) * tile,
+          y = Math.min(z.y, z.end.y) * tile
+        box(c, "#385841", x - 21, y - 14, 48, 25, 8)
+        c.fillStyle = "#fff6d8"
+        c.font = "bold 14px Nunito"
+        c.fillText(`#${z.id}`, x - 16, y + 3)
+      }
     if (!hover || !tool) return
-    if (tool === "gather") {
+    if (tool === "road" || tool === "erase") {
+      for (const p of segment(drag ?? hover, hover))
+        oval(c, tool === "road" ? "#ffe298bb" : "#dd886aaa", p.x * tile, p.y * tile, 18, 17)
+    } else if (tool === "gather" || tool === "zone") {
       const start = drag ?? hover
       rect(
         Math.min(hover.x, start.x),

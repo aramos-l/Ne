@@ -30,13 +30,35 @@ function paint(world: World, cx: number, cy: number) {
   small.width = small.height = n
   const ctx = small.getContext("2d") as Ctx,
     pixels = ctx.createImageData(n, n)
+  // Sample the continuous basin geometry once per eighth of a tile. Adjacent
+  // textures share their outer samples, including at negative coordinates.
+  const scale = 8,
+    stride = span * scale + 1
+  const grid = (sample: (x: number, y: number) => number) =>
+    Float32Array.from({ length: stride * stride }, (_, i) =>
+      sample(cx * span + (i % stride) / scale, cy * span + Math.floor(i / stride) / scale),
+    )
+  const edges = world.state.generator === 3 ? grid((x, y) => world.edge(x, y)) : null
+  const shores = edges ? grid((x, y) => world.coast(x, y)) : null
+  function interpolate(data: Float32Array, i: number, j: number) {
+    const u = ((i + 0.5) * (stride - 1)) / n,
+      v = ((j + 0.5) * (stride - 1)) / n
+    const index = Math.floor(v) * stride + Math.floor(u),
+      dx = u % 1,
+      dy = v % 1
+    return (
+      (data[index] * (1 - dx) + data[index + 1] * dx) * (1 - dy) +
+      (data[index + stride] * (1 - dx) + data[index + stride + 1] * dx) * dy
+    )
+  }
   const seed = world.seed,
     r = dice(hash(cx, cy, seed) * 4294967295)
   for (let j = 0; j < n; j++)
     for (let i = 0; i < n; i++) {
       const x = cx * span + ((i + 0.5) * 2) / tile,
         y = cy * span + ((j + 0.5) * 2) / tile
-      const edge = world.edge(x, y)
+      const edge = edges ? interpolate(edges, i, j) : world.edge(x, y)
+      const coast = shores ? Math.max(0, Math.min(1, 2 - interpolate(shores, i, j))) : 0
       const f = noise(x / 4, y / 4, seed + 7),
         m = noise(x * 1.6, y * 1.6, seed + 3)
       const grain = (r() - 0.5) * 10 + (noise(x * 6, y * 6, seed + 88) - 0.5) * 9
@@ -46,15 +68,15 @@ function paint(world: World, cx: number, cy: number) {
         blue = 89 + a * 24
       if (edge < 0) {
         const k = Math.max(0, 1 + edge * 0.65)
-        red = 64 + k * 64 + m * 13
-        green = 155 + k * 51 + f * 14
-        blue = 176 + k * 16 + f * 17
+        red = 64 - coast * 15 * (1 - k) + k * 64 + m * 13
+        green = 155 - coast * 21 * (1 - k) + k * 51 + f * 14
+        blue = 176 + coast * 9 + k * 16 + f * 17
         if (edge > -0.054 || (Math.abs(edge + 0.24) < 0.018 && m > 0.44)) {
           red = 190
           green = 232
           blue = 211
         }
-      } else if (edge < 0.12 + m * 0.12) {
+      } else if (edge < 0.12 + m * 0.12 + coast * 0.77) {
         red = 221
         green = 202
         blue = 148
@@ -63,7 +85,7 @@ function paint(world: World, cx: number, cy: number) {
           green = 153
           blue = 106
         }
-      } else if (edge < 0.22 + m * 0.14) {
+      } else if (edge < 0.22 + m * 0.14 + coast * 0.77) {
         red = 111
         green = 156
         blue = 78

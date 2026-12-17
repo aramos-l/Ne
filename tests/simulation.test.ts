@@ -28,6 +28,7 @@ test("La semilla y las talas sobreviven al descarte de chunks", () => {
 })
 test("Ciclo completo con transporte, cultivo, segundo habitante y balance de materiales", () => {
   const g = create()
+  g.zone({ x: -6, y: -6 }, { x: 6, y: 6 })
   for (const p of [
     { x: -4, y: -2 },
     { x: 4, y: 3 },
@@ -51,11 +52,11 @@ test("Ciclo completo con transporte, cultivo, segundo habitante y balance de mat
   assert.ok(g.s.events.some((e) => e.key === "arrived"))
   for (const p of g.s.people) assert.ok(open(g.world, { x: Math.round(p.x), y: Math.round(p.y) }))
   for (const item of ["wood", "stone"] as const) {
-    const extracted = Object.values(g.s.cleared).filter((g) => g === item).length * (item === "wood" ? 5 : 4)
+    const extracted = g.s.gathered[item]
     assert.equal(
       extracted,
       reserve(g.s)[item] +
-        g.s.people.reduce((n, p) => n + p.bag[item], 0) +
+        g.s.people.reduce((n, p) => n + p.bag[item] + (item === "wood" ? p.raw : 0), 0) +
         g.s.sites.reduce((n, b) => n + b.delivered[item], 0),
     )
   }
@@ -63,6 +64,7 @@ test("Ciclo completo con transporte, cultivo, segundo habitante y balance de mat
 })
 test("Cancelar con entrega parcial y carga en tránsito recupera todos los materiales", () => {
   const g = create()
+  g.zone({ x: -6, y: -6 }, { x: 6, y: 6 })
   const b = g.place("hut", { x: 1, y: -1 })
   assert.ok(b)
   until(g, () => b.delivered.wood > 0 && g.s.people[0].job?.action === "deliver")
@@ -129,6 +131,7 @@ test("La ribera opuesta no impide cumplir una orden accesible ni permite constru
 test("El fundador puede establecer una comunidad sin recursos gratuitos en distintas semillas", () => {
   for (let i = 0; i < 10; i++) {
     const g = new Game(fresh(`Ne-test-${i}`))
+    g.zone({ x: -6, y: -6 }, { x: 6, y: 6 })
     assert.ok(g.place("hut", { x: 1, y: -1 }))
     until(g, () => g.s.events.some((e) => e.key === "arrived"), 18000)
     assert.ok(g.s.clock > 750)

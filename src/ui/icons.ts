@@ -1,4 +1,8 @@
 const paths = {
+  transport: "M2 5h4l3 12h10l3-9H7M11 20a1 1 0 1 1-2 0 1 1 0 0 1 2 0m9 0a1 1 0 1 1-2 0 1 1 0 0 1 2 0",
+  automation: "M3 5h18v5H3zM5 10v10h14V10m-9 4h4",
+  mill: "M2 9l10-6 10 6M5 9v12m14-12v12M8 18h8m-7 0v3m6-3v3M9 10l5 4 2-2-5-4Z",
+  road: "M5 21c-6-10 14-9 7-18M15 21c-8-7 9-9 3-18",
   new: "M12 4v16M4 12h16",
   continue: "M7 4l12 8-12 8Z",
   load: "M3 19V5h7l3 3h8v4M3 19l3-8h16l-3 8Z",

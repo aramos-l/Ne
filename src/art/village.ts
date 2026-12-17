@@ -253,6 +253,11 @@ export function building(c: Ctx, b: Site, t: number, dark: number) {
     }
     fence(c, -78, -h + 3, 6)
   } else {
+    if (b.kind === "mill") {
+      stamp(c, "mill", sawmill)
+      for (let i = 0; i < b.output; i++) box(c, i % 2 ? "#dfaa62" : "#f2c487", 12, -8 - i * 3, 40, 3)
+      return
+    }
     if (b.kind === "store") {
       stamp(c, b.kind, shed)
       return
@@ -331,11 +336,50 @@ export function person(c: Ctx, p: Person, t: number) {
     shape(c, "#976034", -12, -15, 12, -15, 8, -6, -8, -6)
     line(c, "#edb75f", 3, -11, -15, 11, -15)
     line(c, "#d49853", 2, -8, -10, 8, -10)
-  } else if (p.bag.wood) {
+  } else if (p.bag.wood || p.raw) {
     c.save()
     c.translate(4, -9)
     c.scale(0.43, 0.43)
     pile(c)
     c.restore()
   }
+}
+
+function sawmill(c: Ctx) {
+  shade(c, 70, 21)
+  oval(c, "#d1a26d91", 0, -18, 57, 20)
+  for (const x of [-43, 28]) {
+    box(c, "#785036", x, -90, 10, 78)
+    box(c, "#c18a52", x, -90, 5, 74)
+    for (const side of [-1, 1]) line(c, "#925636", 6, x + 5, -45, x + 5 + side * 15, -69)
+  }
+  for (let i = 0; i < 6; i++) {
+    const x = -47 + (i % 3) * 13 + (i > 2 ? 5 : 0),
+      y = -23 - Math.floor(i / 3) * 12
+    line(c, "#71462b", 14, x, y, x + 19, y - 22)
+    line(c, "#a16a38", 8, x, y - 2, x + 19, y - 24)
+    oval(c, "#ecbc72", x, y, 6, 6)
+    oval(c, "#c28545", x, y, 3, 3)
+  }
+  shape(c, "#73432c", -60, -66, -32, -110, 43, -110, 58, -65, 56, -58, -59, -58)
+  for (let i = 0; i < 12; i++) {
+    const x = -59 + i * 9.8,
+      u = -32 + i * 6.3
+    shape(c, ["#ae6945", "#c37c4a", "#b67143"][i % 3], x, -66, u, -109, u + 6.6, -109, x + 10, -66)
+    line(c, "#ecac6d", 1, x, -66, u, -109)
+  }
+  line(c, "#edc782", 5, -59, -65, 57, -65)
+  line(c, "#ac7445", 5, -32, -110, 44, -110)
+  for (const x of [-12, 36])
+    for (const side of [-1, 1]) line(c, "#764d30", 6, x + side * 7, -4, x - side * 5, -29)
+  box(c, "#764d30", -23, -29, 75, 9)
+  box(c, "#eab670", -24, -31, 76, 6)
+  shape(c, "#d9ddd0", -13, -45, 24, -48, 23, -34, -13, -39)
+  for (let i = 0; i < 10; i++)
+    shape(c, "#abb8ae", i * 3.6 - 13, -40 + i * 0.5, i * 3.6 - 11, -36 + i * 0.5, i * 3.6 - 9, -40 + i * 0.5)
+  box(c, "#b35b34", 21, -51, 12, 19, 4)
+  box(c, "#5c4131", 25, -47, 5, 11, 3)
+  line(c, "#c68b4e", 4, -52, -2, -37, -30)
+  shape(c, "#657777", -43, -32, -28, -29, -31, -19, -44, -26)
+  line(c, "#dfe0c8", 2, -28, -29, -31, -19)
 }
