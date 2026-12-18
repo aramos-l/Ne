@@ -8,12 +8,12 @@ export const kinds = ["fire", "hut", "store", "field", "mill"] as const
 export const plans = {
   mill: { w: 2, h: 2, wood: 12, stone: 4, time: 42 },
   fire: { w: 1, h: 1, wood: 3, stone: 2, time: 12 },
-  hut: { w: 2, h: 2, wood: 45, stone: 16, time: 135 },
+  hut: { w: 2, h: 2, wood: 18, stone: 4, time: 135 },
   store: { w: 2, h: 2, wood: 10, stone: 4, time: 36 },
-  field: { w: 3, h: 2, wood: 4, stone: 0, time: 14 },
+  field: { w: 1, h: 2, wood: 4, stone: 0, time: 14 },
 }
 export const harvest = {
-  wood: { time: 44, amount: 5 },
+  wood: { time: 44, amount: 4 },
   stone: { time: 36, amount: 4 },
   food: { time: 7, amount: 5 },
 }
@@ -43,16 +43,56 @@ export const storeLimit = 100
 export const salvageRate = 0.75
 export const teardownTime = 20
 export const centers = {
+  field: {
+    profession: "farmer",
+    slots: 3,
+    item: "food",
+    speed: 1,
+    tasks: ["prepare", "sow", "tend", "reap"],
+  },
   mill: { profession: "logger", slots: 2, item: "wood", limit: 10, speed: 1.5, tasks: ["collect", "saw"] },
 } as const
 export const sawTime = 10
 export const roadSpeed = 1.25
 export const roadTime = 4
-export const berryDays = 4
-export const routine = { wake: 6, start: 8, lunch: 12, resume: 13, end: 17, bed: 22 }
+export const berryDays = 14
+export const routine = { wake: 6, start: 8, lunch: 12, resume: 14, end: 18, bed: 22 }
 export const laborRate = 1.85
 export const learningBonus = 0.22
 export const forestYear = day * seasonDays * 4
 export const maturity = forestYear * 3
 export const plantTime = 12
-export const reapTime = plans.field.w * plans.field.h * 4 + yieldPerField * 1.6
+export const agriculture = {
+  referenceArea: 6,
+  perTile: 4,
+  perUnit: 1.6,
+  prepare: 9,
+  tend: 6,
+  careAt: 0.5,
+  yieldSpread: 0.23,
+  timeSpread: 0.16,
+  shoreRadius: 8,
+  soilBase: 6,
+  vegetation: 30,
+  soilVariation: 19,
+  riverBonus: 45,
+  maxSide: 16,
+}
+export const reapTime = agriculture.referenceArea * agriculture.perTile + yieldPerField * agriculture.perUnit
+export const forest = { young: 2, berrySpread: 0.45, spacing: 2, maxPlant: 16, maxCut: 64 }
+export const immigration = { first: 22, interval: day * 0.75 }
+export const periods = ["sleep", "meal", "work", "free"] as const
+export type Period = (typeof periods)[number]
+export function defaultHours(): Period[] {
+  const t = routine
+  return Array.from({ length: 24 }, (_, i) =>
+    i < t.wake || i >= t.bed
+      ? "sleep"
+      : i < t.start || (i >= t.lunch && i < t.resume)
+        ? "meal"
+        : i < t.end
+          ? "work"
+          : "free",
+  )
+}
+export const counters = () => ({ hut: 0, field: 0, mill: 0, store: 0, fire: 0 })

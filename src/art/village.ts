@@ -1,5 +1,6 @@
-import { growth, plans, reapTime } from "../sim/content"
-import type { Person, Site, Stock } from "../sim/model"
+import { cropTime, effort } from "../sim/agriculture"
+import { plans } from "../sim/content"
+import type { Person, Plot, Site, Stock } from "../sim/model"
 import { box, type Ctx, light, line, oval, shade, shape, stamp, tile } from "./brush"
 import { canopy, contents, shed, shelter } from "./shelters"
 export function fence(c: Ctx, x: number, y: number, n: number) {
@@ -26,6 +27,36 @@ export function smoke(c: Ctx, x: number, y: number, t: number) {
       5 + 8 * a,
     )
   }
+}
+export function drawPlot(c: Ctx, t: Plot) {
+  const w = t.w * tile,
+    h = t.h * tile
+  box(c, "#96613a", -w / 2, -h, w, h, 7)
+  const harvested = t.crop === "ripe" ? t.fieldWork / effort(t) : 0
+  const k = t.crop === "ripe" ? 1 : t.growth / cropTime(t)
+  for (let i = 0; i < t.h * 3; i++) {
+    const y = -h + 13 + (i * tile) / 3
+    line(c, "#754a30", 12, -w / 2 + 7, y, w / 2 - 7, y)
+    line(c, "#c98c50", 8, -w / 2 + 7, y - 3, w / 2 - 7, y - 3)
+    if (t.crop === "ripe" || t.crop === "grow")
+      for (let j = 0; j < t.w * 3; j++) {
+        if ((i * t.w * 3 + j) / (t.h * t.w * 9) < harvested) continue
+        for (const side of [-1, 1])
+          oval(
+            c,
+            k > 0.85 ? "#f4ce58" : side === 1 ? "#67994b" : "#91bd4f",
+            -w / 2 + 10 + (j * tile) / 3 + side * 3,
+            y - 5,
+            3,
+            4 + k * 6,
+            side * 0.59,
+          )
+      }
+  }
+  fence(c, -w / 2 + 4, -h + 4, Math.floor((w - 8) / 26))
+  if (t.produce)
+    for (let i = 0; i < Math.min(7, Math.ceil(t.produce / 5)); i++)
+      oval(c, "#f4cd83", -w / 2 + 12 + (i % 3) * 13, -9 - Math.floor(i / 3) * 14, 7, 10)
 }
 export function pile(c: Ctx) {
   shade(c, 29, 9)
@@ -94,29 +125,31 @@ export function building(c: Ctx, b: Site, t: number, dark: number, stock?: Stock
     }
     smoke(c, 0, -24, t)
   } else if (b.kind === "field") {
-    box(c, "#96613a", -w / 2, -h, w, h, 8)
-    for (let i = 0; i < 6; i++) {
-      const y = -h + 10 + 17 * i
-      line(c, "#754a30", 12, -w / 2 + 7, y, w / 2 - 7, y)
-      line(c, "#c98c50", 8, -w / 2 + 7, y - 3, w / 2 - 7, y - 3)
-      if (b.crop === "grow" || b.crop === "ripe")
-        for (let j = 0; j < 10; j++) {
-          if (b.crop === "ripe" && i * 10 + j < (60 * b.fieldWork) / reapTime) continue
-          const x = -70 + j * 15,
-            k = b.growth / growth
-          for (const sign of [-1, 1])
-            oval(
-              c,
-              k > 0.85 ? "#f4ce58" : sign === 1 ? "#67994b" : "#91bd4f",
-              x + sign * 3,
-              y - 5,
-              3,
-              4 + k * 6,
-              sign * 0.59,
-            )
-        }
+    // A small woven seed store, a lean-to and a tied sheaf.
+    shade(c, 32, 12)
+    box(c, "#775336", -23, -65, 46, 61, 6)
+    for (let i = 0; i < 9; i++) line(c, "#bc8b50", 3, -21, -9 - i * 6, 20, -11 - i * 6)
+    for (const side of [-1, 1]) {
+      line(c, "#75432c", 6, side * 21, -1, side * 21, -71)
+      line(c, "#c18a51", 2, side * 21, -1, side * 21, -71)
     }
-    fence(c, -78, -h + 3, 6)
+    for (let i = -12; i <= 12; i++) {
+      const x = i * 2.35
+      line(c, "#955034", 5, x * 0.61, -94, x, -51 + Math.sin(i))
+      line(c, i % 2 ? "#de8140" : "#f1ab54", 3, x * 0.61, -92, x, -54 + Math.sin(i))
+    }
+    line(c, "#814b35", 6, -19, -94, 19, -94)
+    box(c, "#4f3a29", -15, -39, 18, 37, 5)
+    for (let i = -5; i <= 5; i++) {
+      line(c, "#dea845", 2, 11 - i, -3, 11 + i * 1.7, -32)
+      oval(c, "#fed775", 11 + i * 1.7, -34 + Math.cos(i) * 3, 2.4, 6, i * 0.11)
+    }
+    line(c, "#88553c", 3, 6, -17, 16, -18)
+    line(c, "#75432c", 3, -22, 0, -12, -52)
+    line(c, "#a66136", 4, -19, -52, -5, -49)
+    for (let i = 0; i < 5; i++) line(c, "#71482b", 1.5, -19 + i * 3, -51, -20 + i * 3, -46)
+    oval(c, "#edc586", -9, -7, 8, 7)
+    oval(c, "#b58c4a", -9, -11, 8, 3)
   } else {
     if (b.kind === "mill") {
       stamp(c, "mill", sawmill)
@@ -149,7 +182,7 @@ export function person(c: Ctx, p: Person, t: number) {
     for (let i = 0; i < 3; i++) oval(c, "#78553e", 3 + i * 5, y, 1.4, 1.4)
     oval(c, "#fff9e6", 2, y + 7, 2.5, 2)
   }
-  if (working && ["plant", "reap", "sow"].includes(p.job?.action ?? "")) c.rotate(0.17 + 0.14 * swing)
+  if (working && ["plant", "tend", "reap", "sow"].includes(p.job?.action ?? "")) c.rotate(0.17 + 0.14 * swing)
   const shirt = colors[p.look % 6],
     hair = ["#583929", "#8b4e29", "#b66432", "#4b3732"][p.look % 4]
   const skin = ["#ffc58d", "#df9461", "#f6b27a", "#b97854"][Math.floor(p.look / 3)]

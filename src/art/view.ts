@@ -1,4 +1,5 @@
-import { growth, plans, reapTime, teardownTime } from "../sim/content"
+import { arable, bounds, effort, plotAt, survey } from "../sim/agriculture"
+import { growth, type Period, plans, teardownTime } from "../sim/content"
 import { segment } from "../sim/land"
 import { type Kind, key, type Person, type Pos, round, type Site } from "../sim/model"
 import { type Game, hour } from "../sim/settlement"
@@ -7,9 +8,9 @@ import { box, type Ctx, dice, light, line, oval, stamp, tau, tile } from "./brus
 import { Ground } from "./ground"
 import { drawRoad, indicators } from "./infrastructure"
 import { bush, stone, stump, tree } from "./nature"
-import { building, fence, person, pile } from "./village"
+import { building, drawPlot, fence, person, pile } from "./village"
 
-export type Tool = "gather" | "reforest" | "zone" | "road" | "erase" | Kind | null
+export type Tool = "gather" | "crop" | "reforest" | "zone" | "road" | "erase" | Kind | null
 export class View {
   x = 0
   y = 0
@@ -20,7 +21,11 @@ export class View {
   drag?: Pos
   selected?: Pos
   active = 0
-  managing = false
+  soil = false
+  brush: Period = "work"
+  get showSoil() {
+    return this.soil || this.tool === "crop" || this.tool === "field"
+  }
   zoneMill = 0
   zoneId = 0
   tool: Tool = null
@@ -96,6 +101,20 @@ export class View {
     c.scale(this.zoom, this.zoom)
     c.translate(-this.x * tile, -this.y * tile)
     this.ground.draw(c, x0, y0, x1, y1)
+    if (this.showSoil) {
+      c.save()
+      c.globalAlpha = 0.54
+      for (let x = x0; x <= x1; x++)
+        for (let y = y0; y <= y1; y++) {
+          const point = { x, y }
+          if (!arable(world, point, this.zoneId)) continue
+          c.fillStyle = ["#b56b37", "#ebc445", "#aed05e", "#4caa50", "#146545"][
+            Math.min(4, Math.floor(world.fertility(point) / 20))
+          ]
+          c.fillRect((x - 0.5) * tile, (y - 0.5) * tile, tile + 0.3, tile + 0.3)
+        }
+      c.restore()
+    }
     for (let layer = 0; layer <= 1; layer++)
       for (let x = x0; x <= x1; x++)
         for (let y = y0; y <= y1; y++) if (s.roads[key({ x, y })]) drawRoad(c, s, x, y, layer)
@@ -169,7 +188,8 @@ export class View {
                 oval(c, "#b7d05c", -4, -8, 6, 3, 0.6)
               }
             })
-          else if (!s.roads[key(cell)] && s.cleared[key(cell)] === "wood") add(px, py, () => stump(c))
+          else if (s.cleared[key(cell)] === "wood" && !s.roads[key(cell)] && !plotAt(s, cell))
+            add(px, py, () => stump(c))
           continue
         }
         add(px + Math.sin(v) * 6, py + 8 + Math.cos(v) * 5, () => {
@@ -190,7 +210,21 @@ export class View {
       })
       add(213, 125, () => {
         c.scale(0.87, 0.86)
-        building(c, { kind: "field", finished: true, crop: "grow", growth: growth * 0.88 } as Site, t, dark)
+        drawPlot(c, {
+          x: 0,
+          y: 0,
+          w: 3,
+          h: 2,
+          crop: "grow",
+          growth: growth * 0.88,
+          legacy: true,
+          fieldWork: 0,
+          id: 1,
+          farm: 1,
+          cared: true,
+          produce: 0,
+          fertility: 50,
+        })
       })
       add(20, 99, () => {
         c.scale(1.28, 1.28)
@@ -202,6 +236,14 @@ export class View {
       })
       add(-36, 70, () => pile(c))
     } else {
+      for (const plot of s.plots) {
+        if (plot.x + plot.w < x0 || plot.x > x1 || plot.y + plot.h < y0 || plot.y > y1) continue
+        c.save()
+        c.translate((plot.x + (plot.w - 1) / 2) * tile, (plot.y + plot.h - 0.5) * tile)
+        c.globalAlpha = plot.id === this.zoneId ? 0.33 : 1
+        drawPlot(c, plot)
+        c.restore()
+      }
       for (const store of s.stores)
         if (!s.sites.some((b) => b.x === store.x && b.y === store.y))
           add(store.x * tile, store.y * tile + 8, () => pile(c))
@@ -210,21 +252,15 @@ export class View {
         const size = plans[site.kind]
         const x = (site.x + (size.w - 1) / 2) * tile,
           y = (site.y + size.h - 0.5) * tile
-        if (site.kind === "field" && site.finished) {
-          c.save()
-          c.translate(x, y)
-          building(c, site, t, dark)
-          c.restore()
-        } else
-          add(x, y, () =>
-            building(
-              c,
-              site,
-              t,
-              dark,
-              site.kind === "store" ? s.stores.find((a) => key(a) === key(site))?.stock : undefined,
-            ),
-          )
+        add(x, y, () =>
+          building(
+            c,
+            site,
+            t,
+            dark,
+            site.kind === "store" ? s.stores.find((a) => key(a) === key(site))?.stock : undefined,
+          ),
+        )
       }
       for (const p of s.people) {
         if (p.indoors) continue
@@ -276,21 +312,26 @@ export class View {
           box(c, "#384638", x - 24, y - 5, 48, 10, 5)
           box(c, "#ffe080", x - 22, y - 3, (44 * job.progress) / job.duration, 6, 3)
         } else {
-          oval(c, "#325745", x, y, 9, 9)
-          line(c, "#fff2bd", 2, x - 4, y - 1, x - 1, y + 3, x + 5, y - 4)
+          if (o.clear) {
+            oval(c, "#945b35", x, y, 9, 9)
+            line(c, "#fff2bd", 2, x - 4, y + 4, x + 2, y - 2)
+            line(c, "#fff2bd", 3, x - 1, y - 5, x + 5, y + 1)
+          } else {
+            oval(c, "#325745", x, y, 9, 9)
+            line(c, "#fff2bd", 2, x - 4, y - 1, x - 1, y + 3, x + 5, y - 4)
+          }
         }
       }
+      for (const t of s.plots)
+        if (t.fieldWork && s.people.some((a) => a.job?.target === t.id && !a.job.route.length)) {
+          const x = (t.x + (t.w - 1) / 2) * tile,
+            y = t.y * tile
+          box(c, "#405239", x - 26, y + 18, 52, 9, 5)
+          box(c, "#f5d47e", x - 24, y + 20, (48 * t.fieldWork) / effort(t), 5, 3)
+        }
       for (const b of s.sites) {
         const x = (b.x + (plans[b.kind].w - 1) / 2) * tile,
           y = b.y * tile
-        if (
-          b.kind === "field" &&
-          b.crop === "ripe" &&
-          s.people.some((a) => a.job?.target === b.id && a.job.action === "reap" && !a.job.route.length)
-        ) {
-          box(c, "#405239", x - 26, y + 18, 52, 9, 5)
-          box(c, "#f5d47e", x - 24, y + 20, (48 * b.fieldWork) / reapTime, 5, 3)
-        }
         if (b.kind === "store" && this.zoom >= 0.8 && b.demolition === null) indicators(c, b, x, y + 5)
         if (b.demolition !== null) {
           box(c, "#734133", x - 22, y - 4, 44, 8, 4)
@@ -330,32 +371,38 @@ export class View {
       if (b) rect(b.x, b.y, plans[b.kind].w, plans[b.kind].h)
       else rect(selected.x, selected.y, 1, 1)
     }
-    if (this.managing)
-      for (const z of this.game.s.zones) {
-        rect(
-          Math.min(z.x, z.end.x),
-          Math.min(z.y, z.end.y),
-          Math.abs(z.x - z.end.x) + 1,
-          Math.abs(z.y - z.end.y) + 1,
-        )
-        const x = Math.min(z.x, z.end.x) * tile,
-          y = Math.min(z.y, z.end.y) * tile
-        box(c, "#385841", x - 21, y - 14, 48, 25, 8)
+    const owner = this.zoneMill || this.active
+    if (owner) {
+      const areas = [
+        ...this.game.s.zones
+          .filter((z) => z.mill === owner)
+          .map((z) => ({ ...bounds(z, z.end), plant: z.plant })),
+        ...this.game.s.plots.filter((t) => t.farm === owner),
+      ]
+      areas.forEach((a, i) => {
+        rect(a.x, a.y, a.w, a.h)
+        const x = a.x * tile,
+          y = a.y * tile
+        oval(c, "plant" in a && !a.plant ? "#9e623e" : "#325b45", x, y, 13, 13)
         c.fillStyle = "#fff6d8"
         c.font = "bold 14px Nunito"
-        c.fillText(`#${z.id}`, x - 16, y + 3)
-      }
+        c.textAlign = "center"
+        c.fillText(String(i + 1), x, y + 5)
+        c.textAlign = "start"
+      })
+    }
     if (!hover || !tool) return
     if (tool === "road" || tool === "erase") {
       for (const p of segment(drag ?? hover, hover))
         oval(c, tool === "road" ? "#ffe298bb" : "#dd886aaa", p.x * tile, p.y * tile, 18, 17)
-    } else if (tool === "gather" || tool === "zone" || tool === "reforest") {
+    } else if (tool === "gather" || tool === "zone" || tool === "reforest" || tool === "crop") {
       const start = drag ?? hover
       rect(
         Math.min(hover.x, start.x),
         Math.min(hover.y, start.y),
         Math.abs(hover.x - start.x) + 1,
         Math.abs(hover.y - start.y) + 1,
+        tool === "crop" && !survey(this.game.world, start, hover, this.zoneId),
       )
     } else {
       const { w, h } = plans[tool]
@@ -368,7 +415,7 @@ export class View {
       c.save()
       c.translate((hover.x + (w - 1) / 2) * tile, (hover.y + h - 0.5) * tile)
       c.globalAlpha = 0.58
-      building(c, { kind: tool, finished: true, crop: "prepare" } as Site, 0, 0)
+      building(c, { kind: tool, finished: true } as Site, 0, 0)
       c.restore()
       rect(hover.x, hover.y, w, h, !!this.reason)
     }

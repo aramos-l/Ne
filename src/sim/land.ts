@@ -1,6 +1,7 @@
+import { arable, plotAt } from "./agriculture"
 import { day, plans } from "./content"
 import { key, type Pos, round } from "./model"
-import { adjacent, open, route, steps } from "./navigation"
+import { adjacent, inside, open, route, steps } from "./navigation"
 import type { World } from "./world"
 
 export function* segment(a: Pos, b: Pos) {
@@ -27,7 +28,7 @@ export function road(world: World, p: Pos, remove: boolean) {
       r.remove = remove
       r.work = 0
     }
-  } else if (!remove && open(world, p) && !s.stores.some((t) => key(t) === k)) {
+  } else if (!remove && arable(world, p)) {
     s.roads[k] = { x: p.x, y: p.y, id: s.next++, done: false, remove: false, work: 0 }
   }
 }
@@ -44,6 +45,8 @@ export function regrow(world: World) {
     s.regrowth[k] = s.clock + day
     if (
       s.roads[k] ||
+      plotAt(s, { x, y }) ||
+      s.sites.some((b) => inside({ x, y }, b)) ||
       s.stores.some((t) => key(t) === k) ||
       !open(world, { x, y }) ||
       s.people.some((p) => key(round(p)) === k || p.job?.route.some((t) => key(t) === k))

@@ -1,10 +1,22 @@
 import { day, step } from "./content"
 import { phase, relaxing } from "./life"
-import { dist, type Job, type Person, type Pos, round } from "./model"
-import { open, route, steps } from "./navigation"
+import { dist, type Job, key, type Person, type Pos, round } from "./model"
+import { open, perimeter, route, steps } from "./navigation"
 import { hash } from "./noise"
 import type { World } from "./world"
 
+export function socialPath(world: World, p: Person, to: Pos, { w, h } = { w: 1, h: 1 }) {
+  const occupied = new Set(
+    world.state.people.filter((a) => a !== p && !a.indoors).map((a) => key(a.job?.route.at(-1) ?? round(a))),
+  )
+  const rim = perimeter(to, w, h)
+  for (const t of rim.sort((a, b) => dist(p, a) - dist(p, b))) {
+    if (!open(world, t) || occupied.has(key(t))) continue
+    const path = route(world, p, t, 1, 1, true, 500)
+    if (path) return path
+  }
+  return null
+}
 function join(p: Person, other: Person, path: Pos[], duration: number): Job {
   p.idle = 0
   return {
@@ -23,8 +35,8 @@ export function socialize(world: World, p: Person) {
   for (const q of s.people) {
     if (
       q === p ||
-      phase(q, s.clock) === "work" ||
-      phase(q, s.clock + 10) === "sleep" ||
+      phase(q, s.clock, s.hours) === "work" ||
+      phase(q, s.clock + 10, s.hours) === "sleep" ||
       q.rest ||
       !q.job ||
       !relaxing(q.job) ||
@@ -36,7 +48,7 @@ export function socialize(world: World, p: Person) {
       q.bag.food + q.bag.wood + q.bag.stone
     )
       continue
-    const path = route(world, p, round(q), 1, 1, false, 80)
+    const path = socialPath(world, p, round(q))
     if (!path || path.length > 7) continue
     const duration = 6 + 6 * (p.traits.social + q.traits.social)
     p.job = join(p, q, path, duration)
@@ -53,7 +65,7 @@ export function converse(world: World, p: Person, j: Job) {
     p.job = null
     return
   }
-  if ([p, q].some((a) => a.hunger > 75 || phase(a, s.clock) === "sleep" || a.energy < 15)) {
+  if ([p, q].some((a) => a.hunger > 75 || phase(a, s.clock, s.hours) === "sleep" || a.energy < 15)) {
     p.job = q.job = null
     return
   }
@@ -82,7 +94,13 @@ export function destination(world: World, p: Person, water: boolean) {
     for (let y = base.y - radius; y <= base.y + radius; y++) {
       const point = { x, y },
         d = dist(p, point)
-      if (d < 2 || d > radius * 1.5 || !open(world, point)) continue
+      if (
+        d < 2 ||
+        s.people.some((a) => a !== p && key(a.job?.route.at(-1) ?? round(a)) === key(point)) ||
+        d > radius * 1.5 ||
+        !open(world, point)
+      )
+        continue
       if (water && !steps.some((a) => world.cell(x + a.x, y + a.y).water)) continue
       const cost = water
         ? d
@@ -104,12 +122,12 @@ export function freeTime(
 ) {
   const s = world.state,
     h = s.sites.find((b) => b.id === p.home)
-  const phaseNow = phase(p, s.clock)
+  const phaseNow = phase(p, s.clock, s.hours)
   const r = hash(p.id, Math.floor(s.clock * 10), world.seed)
   const span = phaseNow === "work" ? 4 : phaseNow === "morning" || phaseNow === "lunch" ? 6 : 11 + 8 * r
   if (
     phaseNow !== "work" &&
-    phase(p, s.clock + 10) !== "sleep" &&
+    phase(p, s.clock + 10, s.hours) !== "sleep" &&
     r < 0.18 + p.traits.social * 0.68 &&
     socialize(world, p)
   )
@@ -120,7 +138,7 @@ export function freeTime(
   const water =
     phaseNow === "evening" &&
     r < 0.15 + p.traits.curiosity * 0.48 &&
-    phase(p, s.clock + day / 9) === "evening"
+    phase(p, s.clock + day / 9, s.hours) === "evening"
   const place = destination(world, p, water)
   if (place && take(water ? "shore" : "walk", place, 0, span)) return
   if (h && take("homeTime", h, h.id, span)) return

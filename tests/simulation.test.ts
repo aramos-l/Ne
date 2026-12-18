@@ -4,6 +4,7 @@ import { goods } from "../src/sim/content"
 import { key } from "../src/sim/model"
 import { open } from "../src/sim/navigation"
 import { fresh, Game, reserve, Timer } from "../src/sim/settlement"
+import { farm, starter } from "./scenario"
 
 const create = () => new Game(fresh("Valle"))
 function until(g: Game, condition: () => boolean, max = 40000) {
@@ -28,7 +29,7 @@ test("La semilla y las talas sobreviven al descarte de chunks", () => {
 })
 test("Ciclo completo con transporte, cultivo, segundo habitante y balance de materiales", () => {
   const g = create()
-  g.zone({ x: -6, y: -6 }, { x: 6, y: 6 })
+  starter(g)
   for (const p of [
     { x: -4, y: -2 },
     { x: 4, y: 3 },
@@ -37,13 +38,16 @@ test("Ciclo completo con transporte, cultivo, segundo habitante y balance de mat
     g.designate(p)
   assert.ok(g.place("hut", { x: 1, y: -1 }))
   assert.equal(g.place("store", { x: 1, y: -1 }), undefined)
-  assert.equal(g.place("fire", { x: -3, y: 2 }), undefined)
+  const onStone = g.place("fire", { x: -3, y: 2 })
+  assert.ok(onStone)
+  g.cancel(onStone.id)
   assert.ok(g.place("store", { x: -2, y: -2 }))
   assert.ok(g.place("field", { x: -1, y: 2 }))
   assert.ok(g.place("fire", { x: 0, y: -2 }))
   until(
     g,
     () =>
+      (g.s.plots.length > 0 || !g.s.sites.some((b) => b.kind === "field" && b.finished) || !!farm(g)) &&
       g.s.people.length === 2 &&
       g.s.sites.every((b) => b.finished) &&
       g.s.harvested > 0 &&
@@ -64,13 +68,13 @@ test("Ciclo completo con transporte, cultivo, segundo habitante y balance de mat
 })
 test("Cancelar con entrega parcial y carga en tránsito recupera todos los materiales", () => {
   const g = create()
-  g.zone({ x: -6, y: -6 }, { x: 6, y: 6 })
+  starter(g)
   const b = g.place("hut", { x: 1, y: -1 })
   assert.ok(b)
   until(g, () => b.delivered.wood > 0 && g.s.people[0].job?.action === "deliver")
   g.cancel(b.id)
   until(g, () => g.s.people[0].bag.wood === 0)
-  assert.equal(reserve(g.s).wood, 10)
+  assert.equal(reserve(g.s).wood, 8)
 })
 test("Pausa y velocidades independientes de la frecuencia de dibujo", () => {
   for (const speed of [0, 1, 2, 5, 10] as const) {
@@ -130,10 +134,10 @@ test("La ribera opuesta no impide cumplir una orden accesible ni permite constru
 test("El fundador puede establecer una comunidad sin recursos gratuitos en distintas semillas", () => {
   for (let i = 0; i < 10; i++) {
     const g = new Game(fresh(`Ne-test-${i}`))
-    g.zone({ x: -6, y: -6 }, { x: 6, y: 6 })
+    starter(g)
     assert.ok(g.place("hut", { x: 1, y: -1 }))
     until(g, () => g.s.events.some((e) => e.key === "arrived"), 27000)
-    assert.ok(g.s.clock > 750)
+    assert.ok(g.s.clock > 22)
     assert.equal(g.s.people.length, 2)
     assert.notEqual(g.s.people[0].look, g.s.people[1].look)
   }

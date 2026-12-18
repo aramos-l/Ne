@@ -1,4 +1,4 @@
-import { day, laborRate, learningBonus, plans, routine, step, trades } from "./content"
+import { day, defaultHours, laborRate, learningBonus, type Period, plans, step, trades } from "./content"
 import { reserve } from "./economy"
 import { dist, type Job, type Person, type State, type Trade } from "./model"
 import { hash, seedOf } from "./noise"
@@ -18,30 +18,50 @@ export function profile(seed: string, id: number) {
   }
 }
 export const hour = (clock: number) => (8 + (clock * 24) / day) % 24
-export function schedule(p: Person) {
-  const t = p.traits,
-    shift = (0.5 - t.vigor) * 0.85
-  return {
-    wake: routine.wake + shift,
-    start: routine.start + (0.5 - t.industry) * 0.8 + shift * 0.3,
-    lunch: routine.lunch + (0.5 - t.duty) * 0.65,
-    resume: routine.resume + (0.5 - t.industry) * 0.6,
-    end: routine.end + (t.industry - 0.5) * 1.3,
-    bed: routine.bed + (t.social - 0.5) * 0.8 + shift * 0.6,
-  }
-}
-export function phase(p: Person, clock: number) {
+const defaults = defaultHours()
+function localHour(p: Person, clock: number, hours: Period[]) {
   const h = hour(clock),
-    time = schedule(p)
-  if (h >= time.bed || h < time.wake) return "sleep"
-  if (h < time.start) return "morning"
-  if (h < time.lunch || (h >= time.resume && h < time.end)) return "work"
-  return h < time.resume ? "lunch" : "evening"
+    boundary = Math.round(h),
+    next = hours[boundary % 24],
+    before = hours[(boundary + 23) % 24]
+  const offset = shift(p, before, next)
+  return (boundary + (h < boundary + offset ? -1 : 0) + 24) % 24
 }
-export const wakeDelay = (p: Person, clock: number) =>
-  phase(p, clock) === "sleep" || hour(clock) >= schedule(p).bed - 0.25
-    ? (((schedule(p).wake - hour(clock) + 24) % 24) * day) / 24
-    : 20
+export function shift(p: Person, before: Period, next: Period) {
+  const t = p.traits
+  return Math.max(
+    -0.49,
+    Math.min(
+      0.49,
+      before === "sleep"
+        ? (0.5 - t.vigor) * 0.85
+        : next === "sleep"
+          ? (t.social - 0.5) * 0.8 + (0.5 - t.vigor) * 0.51
+          : next === "work"
+            ? (0.5 - t.industry) * 0.65
+            : next === "meal"
+              ? (0.5 - t.duty) * 0.65
+              : (t.industry - 0.5) * 1.25,
+    ),
+  )
+}
+export function phase(p: Person, clock: number, hours: Period[] = defaults) {
+  const h = localHour(p, clock, hours),
+    period = hours[h]
+  if (period === "meal") return h < 10 ? "morning" : "lunch"
+  return period === "free" ? "evening" : period
+}
+export function wakeDelay(p: Person, clock: number, hours: Period[] = defaults) {
+  if (phase(p, clock, hours) !== "sleep" && phase(p, clock + 3, hours) !== "sleep") return 20
+  for (let i = 0; i <= 24; i++) {
+    const h = (Math.floor(hour(clock)) + i) % 24
+    if (hours[h] !== "sleep" && hours[(h + 23) % 24] === "sleep") {
+      const delay = ((i + shift(p, "sleep", hours[h]) - (hour(clock) % 1)) * day) / 24
+      if (delay > 0) return delay
+    }
+  }
+  return day
+}
 export function wellbeing(p: Person) {
   const friends = Math.min(1, Object.values(p.affinity).reduce((a, b) => a + b, 0) / 45)
   return Math.round(
@@ -65,6 +85,7 @@ export function skill(j: Job): keyof Person["skills"] | undefined {
     case "road":
     case "dismantle":
       return "build"
+    case "tend":
     case "sow":
     case "prepare":
     case "reap":
@@ -103,10 +124,15 @@ export function workOrder(s: State, p: Person): Trade[] {
         8 + p.traits.duty,
         d,
       )
-    } else if (b.kind === "field" && b.crop !== "grow") {
-      near("farm", (b.crop === "ripe" || b.produce ? 10 : 7) + (food < s.people.length * 3 ? 3 : 0), d)
     }
   }
+  for (const t of s.plots)
+    if (t.farm === p.workplace)
+      near(
+        "farm",
+        (t.crop === "ripe" || t.produce ? 10 : 7) + (food < s.people.length * 3 ? 3 : 0),
+        dist(p, t),
+      )
   for (const o of s.orders) near("gather", o.auto ? 5 : 7 + p.traits.curiosity, dist(p, o))
   if (Object.values(s.roads).some((t) => t.remove || !t.done)) scores.build = Math.max(scores.build, 6)
   scores.gather = Math.max(scores.gather, 4 + p.traits.curiosity)

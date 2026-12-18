@@ -9,6 +9,7 @@ import { type Kind, key, type Pos } from "../src/sim/model"
 import { route } from "../src/sim/navigation"
 import { assign, quantity, target } from "../src/sim/production"
 import { fresh, Game, reserve } from "../src/sim/settlement"
+import { starter } from "./scenario"
 
 const tree = { x: -4, y: -2 }
 const game = () => new Game(fresh("Valle"))
@@ -42,10 +43,10 @@ test("Una partida real de formato 2 conserva su generador y las cuatro construcc
   const raw = JSON.parse(readFileSync("tests/fixtures/v0.1.1.json", "utf8"))
   const s = decode(raw)
   assert.equal(s.generator, 2)
-  assert.equal(s.version, 4)
+  assert.equal(s.version, 5)
   assert.deepEqual(s.cleared, raw.cleared)
   assert.equal(s.sites.length, 4)
-  assert.deepEqual(s.stores, raw.stores)
+  assert.deepEqual(s.stores.slice(0, raw.stores.length), raw.stores)
   const g = new Game(s)
   const old = g.world.cell(8, 3)
   assert.deepEqual(new Game(decode(s)).world.cell(8, 3), old)
@@ -104,22 +105,23 @@ test("Sin zona no hay tala automática. Editar y borrar libera las reservas. La 
   g.goal("wood", 10)
   advance(g, 45)
   assert.equal(s.gathered.wood, 0)
-  const z = g.zone(tree, tree)
+  const center = mill(g)
+  const z = g.zone(tree, tree, center.id)
   assert.ok(z)
   until(g, () => s.orders.some((o) => o.progress > 2))
   assert.equal(key(s.orders[0]), key(tree))
-  g.zone({ x: 1, y: 0 }, { x: 1, y: 0 }, 0, z.id)
+  g.zone({ x: 1, y: 0 }, { x: 1, y: 0 }, center.id, z.id)
   assert.equal(s.orders.length, 0)
   g.removeZone(z.id)
   g.designate(tree)
   until(g, () => p.raw > 0)
-  assert.equal(p.raw, 5)
+  assert.equal(p.raw, 4)
   assert.equal(p.bag.wood, 0)
   const restored = new Game(decode(s))
   restored.tick()
   assert.equal(restored.s.people[0].job?.action, "saw")
-  until(restored, () => reserve(restored.s).wood === 5)
-  assert.equal(restored.s.gathered.wood, 5)
+  until(restored, () => reserve(restored.s).wood === 4)
+  assert.equal(restored.s.gathered.wood, 4)
 })
 test("La ventaja del leñador se aplica tanto a la tala como a la preparación. La madera llega directamente a obra", () => {
   function sample(pro: boolean) {
@@ -142,13 +144,13 @@ test("La ventaja del leñador se aplica tanto a la tala como a la preparación. 
       assert.deepEqual(decode(s), s)
     }
     if (pro) {
-      until(g, () => b.output === 5)
+      until(g, () => b.output === 4)
       assert.equal(p.raw, 0)
-      assert.equal(b.produced, 5)
+      assert.equal(b.produced, 4)
       assert.deepEqual(decode(s), s)
     }
     until(g, () => p.job?.action === "deliver" && p.job.item === "wood")
-    assert.equal(p.bag.wood, 5)
+    assert.equal(p.bag.wood, 4)
     assert.equal(reserve(s).wood, 0)
     assert.equal(p.job?.target, fire.id)
     return increments
@@ -185,7 +187,7 @@ test("Dos centros coordinan la reserva sin sumarla. Cambio de puesto y demolici�
   assert.equal(s.orders.length, 0)
   g.goal("wood", 10)
   until(g, () => a.output > 0)
-  assert.equal(a.output, 5)
+  assert.equal(a.output, 4)
   g.demolish(a.id)
   assert.equal(p.workplace, 0)
   assert.ok(s.zones.every((z) => z.mill !== a.id))
@@ -227,16 +229,18 @@ test("Regeneración por reloj, crecimiento y exclusión de caminos incluso al re
   s.stores[0].stock.food = 80
   g.designate(tree)
   g.designate({ x: 3, y: 2 })
-  until(g, () => s.gathered.wood === 5 && s.gathered.food === 5)
+  until(g, () => s.gathered.wood === 4 && s.gathered.food === 5)
   const restored = new Game(decode(s))
   for (let i = 0; i < 150; i++) restored.world.cell(i * 16, 6)
   assert.equal(restored.world.item(tree), undefined)
   road(restored.world, tree, false)
   advance(g, day * 10)
   advance(restored, day * 10)
+  assert.equal(g.world.item({ x: 3, y: 2 }), undefined)
+  advance(g, day * 12)
   assert.equal(g.world.item({ x: 3, y: 2 }), "food")
   assert.equal(g.world.item(tree), undefined)
-  assert.ok(g.plant(tree))
+  assert.ok(g.zone(tree, tree, mill(g).id, 0, true))
   advance(g, day * 22)
   assert.equal(g.world.item(tree), "wood")
   assert.equal(quantity(s, tree, "wood"), 2)
@@ -244,7 +248,7 @@ test("Regeneración por reloj, crecimiento y exclusión de caminos incluso al re
   assert.ok(restored.s.roads[k].done)
   assert.deepEqual(decode(s), s)
   advance(g, day * 28)
-  assert.equal(quantity(s, tree, "wood"), 5)
+  assert.equal(quantity(s, tree, "wood"), 4)
 })
 test("Los caminos requieren obra y modifican el coste de navegación y desplazamiento", () => {
   const g = game(),
@@ -279,23 +283,9 @@ test("Los caminos requieren obra y modifican el coste de navegación y desplazam
 test("De un fundador a diez habitantes sin inventarios gratuitos, con cinco hogares, agricultura y trabajo especializado", () => {
   const g = game(),
     s = g.s
-  const zone = g.zone({ x: -17, y: -17 }, { x: 17, y: 17 })
-  assert.ok(zone)
+  starter(g, 5)
   g.goal("food", 35)
-  const types: Kind[] = [
-    "field",
-    "store",
-    "mill",
-    "hut",
-    "field",
-    "hut",
-    "field",
-    "hut",
-    "field",
-    "hut",
-    "field",
-    "hut",
-  ]
+  const types: Kind[] = ["mill", "hut", "field", "store", "field", "hut", "hut", "hut", "hut", "fire"]
   const pos: Pos[] = []
   for (let x = -8; x < 9; x++) for (let y = -8; y < 9; y++) pos.push({ x, y })
   pos.sort((a, b) => Math.hypot(a.x, a.y) - Math.hypot(b.x, b.y))
@@ -310,11 +300,23 @@ test("De un fundador a diez habitantes sin inventarios gratuitos, con cinco hoga
           break
         }
     }
-    const mill = s.sites.find((b) => b.kind === "mill" && b.finished)
-    if (mill && s.people.length >= 2 && !s.people[1].workplace) {
-      g.zone(zone, zone.end, mill.id, zone.id)
-      assign(s, s.people[1].id, mill.id)
-    }
+    if (i % 300 === 0 && i < (38 * day) / step)
+      for (const b of s.sites.filter((b) => b.finished)) {
+        if (b.kind === "mill" && !s.zones.length) g.zone({ x: -17, y: -17 }, { x: 17, y: 17 }, b.id)
+        const count = s.plots.filter((t) => t.farm === b.id).length
+        if (b.kind === "field" && count < 2) {
+          const size = count ? 1 : 3
+          for (const a of pos) if (g.plot(a, { x: a.x + size, y: a.y + size }, b.id)) break
+        }
+        if (
+          (b.kind === "field" || (b.kind === "mill" && s.people.length >= 3)) &&
+          s.people.filter((p) => p.workplace === b.id).length <
+            (s.people.length >= 6 && b.kind === "field" ? 2 : 1)
+        ) {
+          const free = s.people.find((p) => !p.workplace)
+          if (free) assign(s, free.id, b.id)
+        }
+      }
     g.tick()
     for (const p of s.people) if (p.job?.action === "arrive" && p.job.route.length) arrivals.add(p.id)
     if (s.people.length === 10 && i % 10 === 0) {
@@ -344,6 +346,11 @@ test("De un fundador a diez habitantes sin inventarios gratuitos, con cinco hoga
     }
   }
   assert.ok(sustained >= day * 10)
+  assert.equal(s.plots.length, 4)
+  for (const b of s.sites.filter((b) => b.kind === "field")) {
+    assert.equal(s.people.filter((a) => a.workplace === b.id).length, 2)
+    assert.ok(b.produced > 0)
+  }
   for (const a of ["chat", "walk", "homeTime", "shore", "eat", "stock", "return", "sleep", "reap"])
     assert.ok(activities.has(a), a)
   assert.ok(s.people.every((p) => Object.keys(p.affinity).length))
@@ -389,12 +396,13 @@ test("La restauración rechaza puestos inexistentes, troncos duplicados, zonas i
   p.bag.stone = 1
   assert.throws(() => decode(s))
   p.raw = 0
-  const z = g.zone(tree, tree)
+  const center = mill(g)
+  const z = g.zone(tree, tree, center.id)
   assert.ok(z)
   z.mill = 999
   assert.throws(() => decode(s))
   g.removeZone(z.id)
-  const b = mill(g)
+  const b = center
   s.roads[key(b)] = { x: b.x, y: b.y, id: s.next++, work: 0, done: false, remove: false }
   assert.throws(() => decode(s))
 })
@@ -405,7 +413,7 @@ test("Cancelar la única obra retira su petición de tala y mantiene las marcas 
   s.stores[0].stock.food = 10
   const b = g.place("hut", { x: 1, y: -1 })
   assert.ok(b)
-  g.zone(tree, tree)
+  g.zone(tree, tree, mill(g, -2).id)
   until(g, () => s.orders.some((o) => o.auto && o.progress > 3))
   assert.ok(g.designate({ x: 4, y: -3 }))
   g.cancel(b.id)
@@ -424,9 +432,9 @@ test("Los troncos sobreviven a la demolición durante la preparación y se termi
   until(g, () => p.job?.action === "saw" && p.job.progress > 1)
   g.demolish(b.id)
   const resumed = new Game(decode(s))
-  assert.equal(resumed.s.people[0].raw, 5)
+  assert.equal(resumed.s.people[0].raw, 4)
   assert.equal(resumed.s.people[0].workplace, 0)
   until(resumed, () => !resumed.s.sites.length)
-  assert.equal(reserve(resumed.s).wood, 14)
-  assert.equal(resumed.s.gathered.wood, 5)
+  assert.equal(reserve(resumed.s).wood, 13)
+  assert.equal(resumed.s.gathered.wood, 4)
 })

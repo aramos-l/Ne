@@ -2,25 +2,17 @@ import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
 import { test } from "node:test"
 import { decode } from "../src/save"
-import {
-  day,
-  empty,
-  growth,
-  maturity,
-  plans,
-  reapTime,
-  step,
-  storeLimit,
-  yieldPerField,
-} from "../src/sim/content"
+import { cropTime, effort, forecast } from "../src/sim/agriculture"
+import { day, empty, maturity, plans, routine, step, storeLimit } from "../src/sim/content"
 import { diagnose, siteProblem } from "../src/sim/diagnostics"
 import { assignHomes } from "../src/sim/economy"
 import { regrow, road } from "../src/sim/land"
 import { socialize } from "../src/sim/leisure"
-import { phase, practice, profile, schedule, wellbeing } from "../src/sim/life"
+import { phase, practice, profile, shift, wellbeing } from "../src/sim/life"
 import { type Job, type Kind, key } from "../src/sim/model"
 import { assign, quantity } from "../src/sim/production"
 import { fresh, Game, reserve } from "../src/sim/settlement"
+import { farm } from "./scenario"
 
 const tree = { x: -4, y: -2 }
 function game() {
@@ -47,16 +39,16 @@ test("Avisos de reserva, órdenes manuales, pausas, zonas agotadas y resolución
   const g = game()
   const report = () => diagnose(g.world, "wood")
   assert.equal(report().status, "off")
-  g.goal("wood", 5)
+  g.goal("wood", 4)
   assert.equal(report().problem, "zone")
-  g.zone({ x: 1, y: 0 }, { x: 2, y: 0 })
+  g.zone({ x: 1, y: 0 }, { x: 2, y: 0 }, complete(g, "mill", -3, 0).id)
   assert.equal(report().problem, "forest")
   assert.ok(g.designate(tree))
   g.s.people[0].rest = 4
   assert.equal(report().status, "pending")
   until(g, () => report().status === "working")
   assert.equal(report().problem, undefined)
-  until(g, () => reserve(g.s).wood === 5)
+  until(g, () => reserve(g.s).wood === 4)
   assert.equal(report().status, "enough")
   g.goal("wood", 10)
   assert.equal(report().problem, "forest")
@@ -72,7 +64,7 @@ test("Solo falta personal cuando nadie puede atender la zona de otro aserradero"
   const g = game(),
     a = complete(g, "mill"),
     b = complete(g, "mill", -3, 0)
-  g.goal("wood", 5)
+  g.goal("wood", 4)
   g.zone(tree, tree, a.id)
   assert.equal(siteProblem(g.world, a), "staff")
   assert.equal(diagnose(g.world, "wood").status, "pending")
@@ -96,7 +88,7 @@ test("Distingue filtros, falta de capacidad, obra sin acceso y recurso en otra o
   assert.equal(diagnose(g.world, "wood").problem, "full")
   s.stores[0].stock.stone = 0
   const across = new Game(s)
-  across.zone({ x: 16, y: -4 }, { x: 25, y: 4 })
+  across.zone({ x: 16, y: -4 }, { x: 25, y: 4 }, complete(across, "mill", -3, 0).id)
   assert.equal(diagnose(across.world, "wood").problem, "access")
   const site = { ...b, x: 19, y: 0, id: s.next++, finished: false, delivered: empty() }
   s.sites.push(site)
@@ -107,7 +99,7 @@ test("La personalidad es estable y modula la jornada. La práctica mejora solo l
   const p = game().s.people[0],
     q = { ...p, ...profile("Valle", 2) }
   assert.deepEqual(p.traits, profile("Valle", 1).traits)
-  assert.notDeepEqual(schedule(p), schedule(q))
+  assert.notDeepEqual(shift(p, "work", "free"), shift(q, "work", "free"))
   const job: Job = {
     action: "collect",
     route: [],
@@ -179,33 +171,36 @@ test("El fin de jornada conserva la cosecha, que solo rinde una vez tras reanuda
   const g = game(),
     s = g.s,
     p = s.people[0],
-    b = complete(g, "field")
+    center = complete(g, "field")
+  const b = farm(g)
+  assert.equal(center.id, b.farm)
   b.crop = "ripe"
-  b.growth = growth
-  s.clock = ((schedule(p).end - 8) * day) / 24 - 6
+  b.growth = cropTime(b)
+  s.clock = ((routine.end + shift(p, "work", "free") - 8) * day) / 24 - 6
   const initial = p.skills.farm
   until(g, () => b.fieldWork > 2, 5)
-  assert.equal(p.job?.duration, reapTime)
+  assert.equal(p.job?.duration, effort(b))
   assert.equal(s.harvested, 0)
   until(g, () => p.job?.action !== "reap", 10)
-  assert.ok(b.fieldWork > 2 && b.fieldWork < reapTime)
+  assert.ok(b.fieldWork > 2 && b.fieldWork < effort(b))
   const resumed = new Game(decode(s)),
-    field = resumed.s.sites[0]
-  until(resumed, () => resumed.s.harvested === yieldPerField)
+    field = resumed.s.plots[0]
+  until(resumed, () => resumed.s.harvested === forecast(b))
   assert.equal(field.fieldWork, 0)
   assert.ok(resumed.s.people[0].skills.farm > initial)
   until(resumed, () => field.crop === "grow")
-  assert.equal(resumed.s.harvested, yieldPerField)
-  assert.equal(reserve(resumed.s).food + resumed.s.eaten, 20 + yieldPerField)
+  assert.equal(resumed.s.harvested, forecast(b))
+  assert.equal(reserve(resumed.s).food + resumed.s.eaten, 20 + forecast(b))
 })
 test("Reforestar requiere trabajo y suelo libre. Solo se tala automáticamente tras tres años", () => {
   const g = game(),
     s = g.s,
     t = { x: 1, y: 0 }
-  assert.equal(g.plant(tree), false)
+  const m = complete(g, "mill", -3, 0)
+  assert.ok(!g.zone(tree, tree, m.id, 0, true))
   road(g.world, { x: 2, y: 0 }, false)
-  assert.equal(g.plant({ x: 2, y: 0 }), false)
-  assert.ok(g.plant(t))
+  assert.ok(!g.zone({ x: 2, y: 0 }, { x: 2, y: 0 }, m.id, 0, true))
+  assert.ok(g.zone(t, t, m.id, 0, true))
   assert.equal(g.world.stage(t), "plant")
   assert.equal(g.placement("fire", t), "occupied")
   until(g, () => s.plants[key(t)].work > 0)
@@ -216,7 +211,7 @@ test("Reforestar requiere trabajo y suelo libre. Solo se tala automáticamente t
   h.s.clock = start + maturity * 0.2
   assert.equal(h.world.stage(t), "shoot")
   h.s.clock = start + maturity * 0.5
-  h.zone(t, t)
+  h.zone(t, t, m.id)
   h.goal("wood", 5)
   assert.equal(h.world.stage(t), "young")
   assert.equal(quantity(h.s, t, "wood"), 2)
@@ -225,7 +220,7 @@ test("Reforestar requiere trabajo y suelo libre. Solo se tala automáticamente t
   assert.equal(h.s.orders.length, 0)
   h.s.clock = start + maturity
   assert.equal(h.world.stage(t), "adult")
-  until(h, () => h.s.gathered.wood === 5)
+  until(h, () => h.s.gathered.wood === 4)
   h.s.clock += maturity * 2
   regrow(h.world)
   assert.equal(new Game(decode(h.s)).world.item(t), undefined)
@@ -233,9 +228,12 @@ test("Reforestar requiere trabajo y suelo libre. Solo se tala automáticamente t
 test("Formato 3 conserva oficios y cargas, elimina prioridades y deja la tala permanente", () => {
   const raw = JSON.parse(readFileSync("tests/fixtures/v0.1.2.json", "utf8"))
   const s = decode(raw)
-  assert.equal(s.version, 4)
+  assert.equal(s.version, 5)
   assert.deepEqual(
-    s.people.map((p) => [p.bag, p.workplace]),
+    s.people.map((p) => [
+      p.bag,
+      s.sites.some((b) => b.id === p.workplace && b.kind === "field") ? 0 : p.workplace,
+    ]),
     raw.people.map((p: (typeof s.people)[number]) => [p.bag, p.workplace]),
   )
   assert.ok(s.people.every((p) => !("secondary" in p) && !("priorities" in p)))

@@ -1,8 +1,13 @@
+import { cropTime, effort, fieldTask, forecast, survey, tiles } from "./sim/agriculture"
 import {
+  agriculture,
   beds,
   capacity,
   centers,
+  counters,
   dailyFood,
+  defaultHours,
+  forest,
   goods,
   growth,
   harvest,
@@ -12,13 +17,14 @@ import {
   plantTime,
   reapTime,
   roadTime,
+  storeLimit,
   teardownTime,
-  yieldPerField,
 } from "./sim/content"
-import { assignHomes, residents, warehouse } from "./sim/economy"
+import { assignHomes, residents, used, warehouse } from "./sim/economy"
 import { profile } from "./sim/life"
-import { key, type State, schema } from "./sim/model"
-import { contains, cutTime, mills, pickupAmount, workers } from "./sim/production"
+import { key, legacySchema, type State, schema } from "./sim/model"
+import { inside, open, perimeter, solid } from "./sim/navigation"
+import { contains, cutTime, mills, pickupAmount, workers, workplaces } from "./sim/production"
 import { World } from "./sim/world"
 
 function valid(condition: unknown): asserts condition {
@@ -26,7 +32,7 @@ function valid(condition: unknown): asserts condition {
 }
 // Old orders recorded a single 44-second operation. Keep its fractional
 // progress when separating felling from the new physical preparation step.
-function upgradeLabor(s: State) {
+function upgradeLabor(s: Pick<State, "orders" | "people">) {
   const duration = cutTime("wood")
   for (const o of s.orders) if (o.item === "wood") o.progress *= duration / harvest.wood.time
   for (const p of s.people)
@@ -38,7 +44,8 @@ function upgradeLabor(s: State) {
 }
 function migrate(raw: unknown) {
   valid(raw && typeof raw === "object" && "version" in raw)
-  if (raw.version === 4) return schema.parse(raw)
+  if (raw.version === 5) return schema.parse(raw)
+  if (raw.version === 4) return modernize(legacySchema.parse(raw))
   valid(raw.version === 1 || raw.version === 2 || raw.version === 3)
   valid(
     "seed" in raw &&
@@ -49,7 +56,7 @@ function migrate(raw: unknown) {
       Array.isArray(raw.events),
   )
   const seed = raw.seed
-  const s = schema.parse({
+  const s = legacySchema.parse({
     ...raw,
     version: 4,
     generator: raw.version === 1 ? 1 : "generator" in raw ? raw.generator : undefined,
@@ -76,15 +83,84 @@ function migrate(raw: unknown) {
     )
     s.orders = s.orders.filter((o) => !retired.has(o.id))
     for (const p of s.people) if (p.job && retired.has(p.job.target)) p.job = null
-    return s
+    return modernize(s)
   }
   for (const p of s.people)
     if (p.job?.action === "collect") {
       const order = s.orders.find((o) => o.id === p.job?.target)
       if (order) order.progress = p.job.progress
     }
-  assignHomes(s)
-  return upgradeLabor(s)
+  upgradeLabor(s)
+  return modernize(s, true)
+}
+function modernize(old: ReturnType<typeof legacySchema.parse>, homes = false) {
+  const serials = counters()
+  const s = schema.parse({
+    ...old,
+    version: 5,
+    hours: defaultHours(),
+    plots: [],
+    counters: serials,
+    sites: old.sites.map((b) => ({ ...b, name: "", serial: ++serials[b.kind] })),
+  })
+  const world = new World(s)
+  if (homes) assignHomes(s)
+  const first = mills(s)[0]
+  for (const z of s.zones) if (!z.mill && first) z.mill = first.id
+  for (const o of s.orders)
+    if (o.auto && o.item === "wood" && !s.zones.some((z) => z.id === o.zone && z.mill)) {
+      valid(s.zones.some((z) => z.id === o.zone))
+      for (const a of s.people) if (a.job?.target === o.id) a.job = null
+    }
+  s.orders = s.orders.filter(
+    (o) => !o.auto || o.item !== "wood" || s.zones.some((z) => z.id === o.zone && z.mill),
+  )
+  for (const b of s.sites) {
+    if (b.kind === "hut") {
+      const stock = { wood: 0, stone: 0, food: 0 }
+      for (const g of ["wood", "stone"] as const) {
+        stock[g] = Math.max(0, b.delivered[g] - plans.hut[g])
+        b.delivered[g] -= stock[g]
+      }
+      if (stock.wood || stock.stone) {
+        const cell = perimeter(b, plans.hut.w, plans.hut.h).find(
+          (t) =>
+            open(world, t) &&
+            !s.sites.some((a) => inside(t, a)) &&
+            !s.roads[key(t)] &&
+            !s.stores.some((a) => key(a) === key(t)) &&
+            !old.sites.some(
+              (a) => a.kind === "field" && t.x >= a.x && t.x < a.x + 3 && t.y >= a.y && t.y < a.y + 2,
+            ),
+        )
+        s.stores.push({ x: cell?.x ?? b.x, y: cell?.y ?? b.y, id: s.next++, stock })
+      }
+    }
+    if (b.kind !== "field" || !b.finished) continue
+    const prior = old.sites.find((t) => t.id === b.id)
+    valid(prior)
+    const area = survey(world, { x: b.x + 1, y: b.y }, { x: b.x + 2, y: b.y + 1 })
+    valid(area)
+    const { crop, growth, produce, fieldWork } = prior
+    s.plots.push({
+      ...area,
+      crop,
+      growth,
+      produce,
+      fieldWork,
+      id: s.next++,
+      farm: b.id,
+      cared: true,
+      legacy: true,
+    })
+    const farmer =
+      s.people.find((p) => p.job?.target === b.id && !p.workplace) ?? s.people.find((p) => !p.workplace)
+    if (farmer && b.demolition === null) farmer.workplace = b.id
+    for (const p of s.people)
+      if (p.job?.target === b.id && ["prepare", "sow", "reap", "carryCrop"].includes(p.job.action))
+        p.job = null
+  }
+  return s
 }
 export function decode(raw: unknown): State {
   const s = migrate(raw)
@@ -96,6 +172,7 @@ export function decode(raw: unknown): State {
     ...s.sites,
     ...s.stores,
     ...s.zones,
+    ...s.plots,
     ...Object.values(s.roads),
     ...Object.values(s.plants),
   ]) {
@@ -113,60 +190,85 @@ export function decode(raw: unknown): State {
     const item = world.cell(x, y).resource
     valid(item === "wood" || (item === "food" && s.cleared[k] === item))
   }
-  const centersById = new Set(mills(s).map((b) => b.id))
+  const centersById = new Set(workplaces(s).map((b) => b.id))
   for (const z of s.zones)
     valid(
-      (!z.mill || centersById.has(z.mill)) && Math.abs(z.x - z.end.x) < 64 && Math.abs(z.y - z.end.y) < 64,
+      ((!z.mill && !z.plant) || mills(s).some((b) => b.id === z.mill)) &&
+        Math.max(Math.abs(z.x - z.end.x), Math.abs(z.y - z.end.y)) <
+          (z.plant ? forest.maxPlant : forest.maxCut),
     )
+  const occupied = new Set<string>(),
+    serials = new Set<string>()
   const footprints = new Set<string>()
   const orders = new Set<string>()
   for (const o of s.orders) {
     valid(!orders.has(key(o)) && world.item(o) === o.item)
+    if (o.clear) valid(!o.auto && s.sites.some((b) => b.id === o.clear && !solid(b) && inside(o, b)))
     if (o.auto && o.item === "wood")
-      valid(world.mature(o) && s.zones.some((z) => z.id === o.zone && contains(z, z.end, o)))
+      valid(
+        world.mature(o) &&
+          s.zones.some((z) => !z.plant && z.mill && z.id === o.zone && contains(z, z.end, o)),
+      )
     orders.add(key(o))
   }
   for (const b of s.sites) {
     const spec = plans[b.kind]
-    valid(
-      !b.fieldWork || (b.finished && b.kind === "field" && b.fieldWork <= (b.crop === "ripe" ? reapTime : 9)),
-    )
-    valid(
-      (!b.output && !b.goal && !b.produced) ||
-        (b.finished && b.kind === "mill" && b.output <= centers.mill.limit),
-    )
+    const label = b.kind + b.serial
+    valid(b.serial > 0 && b.serial <= s.counters[b.kind] && !serials.has(label))
+    serials.add(label)
+    valid((!b.output && !b.goal) || (b.finished && b.kind === "mill" && b.output <= centers.mill.limit))
+    valid(!b.produced || (b.finished && (b.kind === "field" || b.kind === "mill")))
+    if (b.kind === "field") valid(workers(s, b.id).length <= centers.field.slots)
     if (b.kind === "mill") valid(workers(s, b.id).length <= centers.mill.slots && pickupAmount(s, b) >= 0)
     valid(b.demolition === null || (b.finished && b.demolition <= teardownTime))
     valid(!b.pantry || (b.kind === "hut" && b.finished && b.pantry <= dailyFood * pantryDays * beds))
-    valid(!b.produce || (b.kind === "field" && b.finished && b.produce <= yieldPerField && b.crop === "sow"))
+
     valid(residents(s, b).length <= beds)
     valid(s.people.filter((p) => p.job?.action === "eat" && p.job.target === b.id).length <= b.pantry)
     for (let x = b.x; x < b.x + spec.w; x++)
       for (let y = b.y; y < b.y + spec.h; y++) {
         const id = key({ x, y })
-        valid(!footprints.has(id) && !world.cell(x, y).water && !world.item({ x, y }))
-        footprints.add(id)
+        valid(
+          !occupied.has(id) &&
+            !world.cell(x, y).water &&
+            (!world.item({ x, y }) || (!solid(b) && orders.has(id))),
+        )
+        occupied.add(id)
+        if (solid(b)) footprints.add(id)
       }
-    valid(
-      b.fieldWork <= (b.crop === "ripe" ? reapTime : 9) &&
-        (!b.fieldWork || (b.finished && b.kind === "field" && b.crop !== "grow")),
-    )
     valid(b.work <= spec.time && b.delivered.food === 0)
     for (const g of ["wood", "stone"] as const)
       valid(b.delivered[g] <= spec[g] && (!b.finished || b.delivered[g] === spec[g]))
   }
+  for (const t of s.plots) {
+    valid(
+      t.w <= agriculture.maxSide &&
+        t.h <= agriculture.maxSide &&
+        s.sites.some((b) => b.id === t.farm && b.kind === "field" && b.finished),
+    )
+    valid(
+      t.produce <= forecast(t) &&
+        (!t.produce || t.crop === "sow") &&
+        t.fieldWork <= effort(t) &&
+        t.growth <= Math.max(growth, cropTime(t)) + 0.11,
+    )
+    const area = survey(world, t, { x: t.x + t.w - 1, y: t.y + t.h - 1 }, t.id)
+    valid(area && area.fertility === t.fertility)
+    for (const p of tiles(t)) occupied.add(key(p))
+  }
   for (const [k, r] of Object.entries(s.roads)) {
-    valid(k === key(r) && !footprints.has(k) && !world.cell(r.x, r.y).water && !world.item(r))
+    valid(k === key(r) && !occupied.has(k) && !world.cell(r.x, r.y).water && !world.item(r))
     valid(r.work <= roadTime && (!r.remove || r.done) && !s.stores.some((t) => key(t) === k))
   }
   for (const [k, t] of Object.entries(s.plants)) {
     valid(
       k === key(t) &&
-        !footprints.has(k) &&
+        (!occupied.has(k) || (orders.has(k) && !footprints.has(k))) &&
         !s.roads[k] &&
         !s.regrowth[k] &&
         !s.stores.some((a) => key(a) === k),
     )
+    valid(!t.zone || s.zones.some((z) => z.plant && z.id === t.zone && contains(z, z.end, t)))
     valid(!world.cell(t.x, t.y).water && (!world.cell(t.x, t.y).resource || s.cleared[k]))
     valid(t.work <= plantTime && (t.planted === null || (t.planted <= s.clock && t.work === plantTime)))
     footprints.add(k)
@@ -181,12 +283,18 @@ export function decode(raw: unknown): State {
         ) <= t.stock[g],
       )
     const b = warehouse(s, t)
-    if (b)
+    if (b) {
+      const incoming = s.people.reduce(
+        (sum, p) => sum + (p.job?.action === "unload" && p.job.target === t.id ? p.job.amount : 0),
+        0,
+      )
+      valid(used(t.stock) + incoming <= storeLimit)
       valid(
         !s.people.some(
           (p) => p.job?.action === "unload" && p.job.target === t.id && b.refused.includes(p.job.item),
         ),
       )
+    }
   }
   for (const p of s.people) {
     valid(goods.reduce((n, g) => n + p.bag[g], p.raw) <= capacity)
@@ -202,7 +310,7 @@ export function decode(raw: unknown): State {
       valid(!footprints.has(key(point)) && !world.cell(point.x, point.y).water && !world.item(point))
       previous = point
     }
-    valid(j.amount <= capacity && j.duration <= 1000)
+    valid(j.amount <= capacity && j.duration <= 2000)
     if (j.action === "plant")
       valid(Object.values(s.plants).some((t) => t.id === j.target && t.planted === null))
     if (j.action === "chat")
@@ -221,7 +329,8 @@ export function decode(raw: unknown): State {
     if (j.action === "eat" && !j.source) valid(s.sites.some((b) => b.id === j.target && b.pantry > 0))
     if (["return", "stock", "supply"].includes(j.action)) valid(home && j.target === p.home)
     if (j.action === "dismantle") valid(s.sites.some((b) => b.id === j.target && b.demolition !== null))
-    if (j.action === "carryCrop") valid(s.sites.some((b) => b.id === j.target && b.produce > 0))
+    if (["carryCrop", "prepare", "sow", "tend", "reap"].includes(j.action))
+      valid(s.plots.some((t) => t.id === j.target && p.workplace === t.farm && fieldTask(t) === j.action))
     if (
       j.action === "collect" ||
       j.action === "reap" ||
@@ -233,11 +342,10 @@ export function decode(raw: unknown): State {
       valid(!p.raw && goods.every((g) => !p.bag[g]))
     if (["fetch", "supply", "recover"].includes(j.action) || (j.action === "eat" && j.source))
       valid(s.stores.some((t) => t.id === j.source && t.stock[j.item] >= j.amount))
-    if (["fetch", "deliver", "build", "prepare", "sow", "reap"].includes(j.action)) {
+    if (["fetch", "deliver", "build"].includes(j.action)) {
       const b = s.sites.find((t) => t.id === j.target)
       valid(b)
-      if (["fetch", "deliver", "build"].includes(j.action)) valid(!b.finished)
-      else valid(b.kind === "field" && b.finished)
+      valid(!b.finished)
       if (j.action === "build")
         valid(b.delivered.wood === plans[b.kind].wood && b.delivered.stone === plans[b.kind].stone)
     }
@@ -314,5 +422,7 @@ export function download(s: State) {
 }
 export async function upload(f: File) {
   valid(f.size < 12 * 1024 * 1024)
-  return save(decode(JSON.parse(await f.text())))
+  const data = JSON.parse(await f.text())
+  const slot = await save(decode(data))
+  return { ...slot, legacy: data.version !== 5 }
 }

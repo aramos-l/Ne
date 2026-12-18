@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { goods, kinds, type trades } from "./content"
+import { goods, kinds, periods, type trades } from "./content"
 
 export type Pos = { x: number; y: number }
 export type Good = (typeof goods)[number]
@@ -11,7 +11,24 @@ const coord = z.number().int().min(-1e8).max(1e8)
 const tile = z.object({ x: coord, y: coord })
 const inventory = z.object({ wood: count, stone: count, food: count })
 const target = tile.extend({ id: count })
+const cultivation = {
+  crop: z.enum(["prepare", "sow", "grow", "ripe"]),
+  growth: number,
+  fieldWork: number.default(0),
+  produce: count.default(0),
+}
+const plot = target.extend({
+  ...cultivation,
+  farm: count,
+  fertility: count.max(100),
+  w: count.positive(),
+  h: count.positive(),
+  cared: z.boolean(),
+  legacy: z.boolean().default(false),
+})
 const building = target.extend({
+  serial: count,
+  name: z.string().max(36),
   output: count.default(0),
   produced: count.default(0),
   goal: count.default(0),
@@ -19,10 +36,6 @@ const building = target.extend({
   delivered: inventory,
   work: number,
   finished: z.boolean(),
-  crop: z.enum(["prepare", "sow", "grow", "ripe"]),
-  growth: number,
-  fieldWork: number.default(0),
-  produce: count.default(0),
   pantry: count.default(0),
   demolition: number.nullable().default(null),
   refused: z.array(z.enum(goods)).max(3).default([]),
@@ -50,6 +63,7 @@ const job = z.object({
     "build",
     "prepare",
     "sow",
+    "tend",
     "reap",
     "eat",
     "walk",
@@ -96,7 +110,10 @@ const person = z.object({
   idle: number,
 })
 export const schema = z.object({
-  version: z.literal(4),
+  version: z.literal(5),
+  hours: z.array(z.enum(periods)).length(24),
+  counters: z.object({ hut: count, field: count, mill: count, store: count, fire: count }),
+  plots: z.array(plot).max(5000),
   generator: z.union([z.literal(1), z.literal(2), z.literal(3)]),
   harvested: count.default(0),
   eaten: count.default(0),
@@ -106,11 +123,13 @@ export const schema = z.object({
   speed: z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(5), z.literal(10)]),
   people: z.array(person).min(1),
   goals: inventory.default({ wood: 0, stone: 0, food: 0 }),
-  zones: z.array(target.extend({ end: tile, mill: count })).default([]),
+  zones: z.array(target.extend({ end: tile, mill: count, plant: z.boolean().default(false) })).default([]),
   roads: z
     .record(z.string(), target.extend({ done: z.boolean(), remove: z.boolean(), work: number }))
     .default({}),
-  plants: z.record(z.string(), target.extend({ planted: number.nullable(), work: number })).default({}),
+  plants: z
+    .record(z.string(), target.extend({ zone: count.default(0), planted: number.nullable(), work: number }))
+    .default({}),
   regrowth: z.record(z.string(), number).default({}),
   gathered: inventory.default({ wood: 0, stone: 0, food: 0 }),
   sites: z.array(building).max(5000),
@@ -119,6 +138,7 @@ export const schema = z.object({
     .array(
       target.extend({
         item: z.enum(goods),
+        clear: count.default(0),
         progress: number.default(0),
         auto: z.boolean().default(false),
         zone: count.default(0),
@@ -137,6 +157,11 @@ export const schema = z.object({
     .max(40),
   welcome: number,
 })
+export const legacySchema = schema.omit({ hours: true, plots: true, counters: true }).extend({
+  version: z.literal(4),
+  sites: z.array(building.omit({ name: true, serial: true }).extend(cultivation)).max(5000),
+})
+export type Plot = z.infer<typeof plot>
 export type State = z.infer<typeof schema>
 export type Person = z.infer<typeof person>
 export type Site = z.infer<typeof building>

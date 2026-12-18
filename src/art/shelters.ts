@@ -1,4 +1,5 @@
-import type { Stock } from "../sim/model"
+import { goods, storeLimit } from "../sim/content"
+import type { Good, Stock } from "../sim/model"
 import { box, type Ctx, dice, line, oval, shade, shape } from "./brush"
 
 function pole(c: Ctx, x: number, y: number, u: number, v: number, w = 7) {
@@ -98,33 +99,43 @@ export function shed(c: Ctx) {
   box(c, "#644631", -48, -54, 96, 53, 4)
   for (let i = 0; i < 7; i++) line(c, "#88553a", 5, -45, -6 - i * 7, 46, -7 - i * 7)
   pole(c, -51, 0, 53, -1, 6)
-  for (const x of [-48, -14, 16, 48]) {
+  for (const x of [-48, 48]) {
     pole(c, x, 0, x * 0.96, -57, 6)
     pole(c, x, -29, x + (x > 0 ? -13 : 13), -50, 4)
     tie(c, x, -40)
   }
   canopy(c)
 }
+// Apportion one continuous shelf by largest remainder, including empty space.
+export function stacks(s: Stock) {
+  const total = goods.reduce((n, g) => n + s[g], 0)
+  if (!total) return []
+  const count = Math.max(1, Math.min(21, Math.round((21 * total) / storeLimit)))
+  const shares = goods.map((g) => ({
+    g,
+    n: Math.floor((s[g] * count) / total),
+    fraction: (s[g] * count) % total,
+  }))
+  const extra = count - shares.reduce((n, a) => n + a.n, 0)
+  for (const a of [...shares].sort((a, b) => b.fraction - a.fraction).slice(0, extra)) a.n++
+  return shares.flatMap((a) => Array<Good>(a.n).fill(a.g))
+}
 export function contents(c: Ctx, s: Stock) {
-  for (let i = 0; i < Math.min(5, Math.ceil(s.wood / 4)); i++) {
-    const x = -39 + (i % 2) * 11 + (i === 4 ? 5 : 0),
-      y = -8 - Math.floor(i / 2) * 10
-    pole(c, x, y, x + 8, y - 10, 9)
-    oval(c, "#f4cb83", x, y, 5, 5)
-    oval(c, "#ae7343", x, y, 2, 2)
-  }
-  for (let i = 0; i < Math.min(6, Math.ceil(s.stone / 3)); i++) {
-    const x = -5 + (i % 2) * 10,
-      y = -7 - Math.floor(i / 2) * 7
-    oval(c, "#858881", x, y, 7, 5)
-    oval(c, "#bebca9", x - 1, y - 2, 5, 3)
-  }
-  for (let i = 0; i < Math.min(3, Math.ceil(s.food / 6)); i++) {
-    const x = i === 2 ? 32 : 25 + i * 13,
-      y = i === 2 ? -24 : -12
-    oval(c, "#cb9654", x, y, 8, 10)
-    oval(c, "#f0ca85", x - 1, y - 1, 6, 9)
-    line(c, "#8a492b", 2, x - 4, y - 8, x + 4, y - 8)
-    oval(c, "#eed392", x, y - 11, 6, 3)
-  }
+  stacks(s).forEach((item, i) => {
+    const x = -39 + (i % 7) * 13,
+      y = -9 - Math.floor(i / 7) * 13
+    if (item === "wood") {
+      pole(c, x, y, x + 6, y - 9, 9)
+      oval(c, "#f4cb83", x, y, 5, 5)
+      oval(c, "#ae7343", x, y, 2, 2)
+    } else if (item === "stone") {
+      oval(c, "#737775", x, y, 7, 6)
+      oval(c, "#c3c4b8", x - 1, y - 2, 6, 4)
+    } else {
+      oval(c, "#cb9654", x, y, 6, 8)
+      oval(c, "#f0ca85", x - 1, y - 1, 5, 7)
+      line(c, "#8a492b", 2, x - 3, y - 6, x + 3, y - 6)
+      oval(c, "#eed392", x, y - 9, 5, 2)
+    }
+  })
 }

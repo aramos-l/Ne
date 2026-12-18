@@ -1,12 +1,23 @@
+import { forecast } from "./agriculture"
 import { capacity, goods, harvest, plans } from "./content"
 import { freeStock, reserve, room, warehouse } from "./economy"
 import { type Good, key, type Pos, type Site } from "./model"
-import { reachable, route, steps } from "./navigation"
+import { inside, reachable, route, steps } from "./navigation"
 import { demand, eligible, rectangle, space, supplyAreas, target, workers } from "./production"
 import type { World } from "./world"
 
 export type Problem =
-  "zone" | "forest" | "missing" | "full" | "storage" | "access" | "delivery" | "staff" | "site"
+  | "clearing"
+  | "plots"
+  | "zone"
+  | "forest"
+  | "missing"
+  | "full"
+  | "storage"
+  | "access"
+  | "delivery"
+  | "staff"
+  | "site"
 export type Report = {
   problem?: Problem
   status: "off" | "pending" | "working" | "enough" | "blocked"
@@ -35,18 +46,31 @@ function storageProblem(world: World, item: Good): Problem | undefined {
 export function siteProblem(world: World, b: Site): Problem | undefined {
   const { w, h } = plans[b.kind]
   if (!accessible(world, b, w, h)) return "site"
-  if (b.kind === "mill" && b.finished && !workers(world.state, b.id).length) return "staff"
-  if (
-    b.kind === "field" &&
-    b.finished &&
-    (b.crop === "ripe" || b.produce) &&
-    !world.state.people.some((p) => p.job?.target === b.id) &&
-    space(world.state, "food") < capacity
-  )
-    return storageProblem(world, "food") ?? "full"
+  const s = world.state
+  if (b.demolition !== null) return
+  if (!b.finished) {
+    const queue = s.orders.filter((o) => inside(o, b))
+    if (queue.length) return queue.some((o) => accessible(world, o)) ? "clearing" : "access"
+    return
+  }
+  if ((b.kind === "mill" || b.kind === "field") && !workers(s, b.id).length) return "staff"
+  if (b.kind === "field") {
+    const plots = s.plots.filter((t) => t.farm === b.id)
+    if (!plots.length) return "plots"
+    if (
+      plots.some(
+        (t) =>
+          (t.crop === "ripe" || t.produce) &&
+          !s.people.some((a) => a.job?.target === t.id) &&
+          space(s, "food") < Math.min(capacity, t.produce || forecast(t)),
+      )
+    )
+      return storageProblem(world, "food") ?? "full"
+  }
 }
 function sources(world: World, item: Good, manual: Pos[]): Problem | undefined {
-  const areas = supplyAreas(world.state, item)
+  const s = world.state,
+    areas = supplyAreas(s, item)
   if (!areas.length && !manual.length) return "zone"
   let unstaffed = false,
     found = false,
@@ -61,7 +85,7 @@ function sources(world: World, item: Good, manual: Pos[]): Problem | undefined {
   }
   for (const t of manual) if (check(t)) return
   for (const z of areas) {
-    const staffed = world.state.people.some((p) => eligible(p, z.mill))
+    const staffed = world.state.people.some((p) => eligible(s, p, z.mill))
     for (const t of rectangle(z, z.end)) {
       if (world.item(t) === item && (item !== "wood" || world.mature(t))) {
         if (!staffed) unstaffed = true
@@ -90,8 +114,11 @@ export function diagnose(world: World, item: Good): Report {
   const delta = demand(s, item)
   const goal = target(s, item)
   const fields =
-    item === "food" ? s.sites.filter((b) => b.kind === "field" && b.finished && b.demolition === null) : []
-  const crop = fields.some((b) => b.crop === "ripe" || b.produce)
+    item === "food"
+      ? s.plots.filter((t) => s.sites.some((b) => b.id === t.farm && b.finished && b.demolition === null))
+      : []
+  const ready = fields.filter((t) => t.crop === "ripe" || t.produce)
+  const crop = ready.length > 0
   const growing = fields.some((b) => b.crop === "grow")
   if (!s.people.length) return stopped("staff")
   for (const b of plansWaiting) {
@@ -113,17 +140,29 @@ export function diagnose(world: World, item: Good): Report {
     if (
       !transit &&
       (requested || crop) &&
-      space(s, item) < harvest[item].amount &&
+      space(s, item) < Math.min(harvest[item].amount, ...ready.map((t) => t.produce || forecast(t))) &&
       !s.people.some((a) => a.job?.action === "unload")
     )
       return stopped("full")
   }
   if (transit) return { status: "working" }
+  if (
+    requested &&
+    item === "food" &&
+    fields.length &&
+    !fields.some((t) => workers(s, t.farm).length) &&
+    !manual.length &&
+    !s.orders.some((o) => o.item === "food") &&
+    sources(world, "food", [])
+  )
+    return stopped("staff", fields[0].farm)
   if (requested) {
     const issue = sources(world, item, manual)
     if (issue && !(item === "food" && (growing || crop) && !goal && !manual.length)) {
       const mill =
-        issue === "staff" ? s.zones.find((z) => !s.people.some((p) => eligible(p, z.mill)))?.mill : undefined
+        issue === "staff"
+          ? s.zones.find((z) => !s.people.some((p) => eligible(s, p, z.mill)))?.mill
+          : undefined
       return stopped(issue, mill)
     }
     return { status: "pending" }

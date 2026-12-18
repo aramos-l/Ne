@@ -2,12 +2,14 @@ import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
 import { test } from "node:test"
 import { decode } from "../src/save"
-import { capacity, day, goods, growth, plans, storeLimit, yieldPerField } from "../src/sim/content"
+import { cropTime, forecast } from "../src/sim/agriculture"
+import { capacity, day, goods, growth, plans, storeLimit } from "../src/sim/content"
 import { assignHomes, availableDays, freeStock, pantrySize, room, used } from "../src/sim/economy"
 import { type Good, type Kind, key } from "../src/sim/model"
 import { adjacent, open } from "../src/sim/navigation"
 import { fresh, Game, reserve } from "../src/sim/settlement"
 import { chunkSize } from "../src/sim/world"
+import { farm, starter } from "./scenario"
 
 const legacy = () => JSON.parse(readFileSync("tests/fixtures/v0.1.json", "utf8"))
 const game = () => new Game(fresh("Valle"))
@@ -44,9 +46,9 @@ test("El archivo real de la v0.1 conserva geografía, inventarios, cultivos y ed
   const old = legacy(),
     s = decode(old)
   assert.equal(s.generator, 1)
-  assert.equal(s.version, 4)
+  assert.equal(s.version, 5)
   assert.deepEqual(s.cleared, old.cleared)
-  assert.deepEqual(s.stores, old.stores)
+  assert.deepEqual(s.stores.slice(0, old.stores.length), old.stores)
   assert.deepEqual(
     s.sites.map((b) => b.id),
     old.sites.map((b: { id: number }) => b.id),
@@ -85,10 +87,10 @@ test("Entrega desde el árbol a la obra, con devolución del excedente", () => {
   assert.ok(b)
   g.designate({ x: -4, y: -2 })
   until(g, () => p.job?.action === "deliver")
-  assert.equal(p.bag.wood, 5)
+  assert.equal(p.bag.wood, 4)
   assert.equal(p.job?.amount, 3)
   assert.equal(reserve(g.s).wood, 0)
-  until(g, () => reserve(g.s).wood === 2)
+  until(g, () => reserve(g.s).wood === 1)
   assert.equal(b.delivered.wood, 3)
 })
 test("Dos personas no reservan la misma entrega, ni desbordan el almacén", () => {
@@ -152,13 +154,15 @@ test("Una vivienda ocupada reasigna residentes y conserva la despensa al desmont
   assert.ok(g.s.people.every((p) => p.home === other.id))
   until(g, () => !g.s.sites.includes(h))
   assert.equal(total(g, "food"), 5)
-  assert.equal(total(g, "wood"), 33)
-  assert.equal(total(g, "stone"), 12)
+  assert.equal(total(g, "wood"), 13)
+  assert.equal(total(g, "stone"), 3)
 })
 test("El cansancio interrumpe la tala y permite retomar el progreso tras dormir en casa", () => {
-  const g = game(),
+  const g = pair(),
     p = g.s.people[0]
   const home = complete(g, "hut", 1, -1)
+  g.s.stores[0].stock.food = 20
+  g.s.people[1].rest = 130
   g.designate({ x: -4, y: -2 })
   until(g, () => g.s.orders[0]?.progress > 5)
   p.energy = 16
@@ -169,7 +173,7 @@ test("El cansancio interrumpe la tala y permite retomar el progreso tras dormir 
   assert.ok(p.energy > 0)
   until(g, () => p.job?.action === "collect" && !p.indoors)
   assert.ok((p.job?.progress ?? 0) >= progress)
-  until(g, () => reserve(g.s).wood === 5)
+  until(g, () => reserve(g.s).wood === 4)
 })
 test("Abastecimiento exclusivo y consumo de dos adultos durante ocho días", () => {
   const g = pair(),
@@ -194,15 +198,17 @@ test("Abastecimiento exclusivo y consumo de dos adultos durante ocho días", () 
 test("Ciclo de cultivo y cosecha real en dos viajes, sin anotaciones rutinarias", () => {
   const g = pair(),
     s = g.s
-  const field = complete(g, "field", -1, 2)
+  complete(g, "field", -1, 2)
+  const field = farm(g)
+  const amount = forecast(field)
   s.stores[0].stock.food = 20
   until(g, () => field.crop === "grow")
-  for (let i = 0; i < growth * 10 - 1; i++) g.tick()
+  for (let i = 0; i < Math.floor(cropTime(field) * 10) - 1; i++) g.tick()
   assert.equal(field.crop, "grow")
-  until(g, () => s.harvested === yieldPerField)
-  assert.equal(field.produce, 5)
+  until(g, () => s.harvested === amount)
+  assert.equal(field.produce, amount - 5)
   until(g, () => !field.produce && s.people.every((p) => !p.bag.food))
-  assert.equal(reserve(s).food + s.eaten, 30)
+  assert.equal(reserve(s).food + s.eaten, 20 + amount)
   assert.equal(s.events.length, 1)
   for (const p of s.people) {
     assert.ok(used(p.bag) <= capacity)
@@ -250,12 +256,13 @@ test("Una parcela desmontada tras la primera carga conserva lo que falta por ret
   const g = game(),
     s = g.s,
     b = complete(g, "field", -1, 2)
-  b.crop = "ripe"
-  until(g, () => !!b.produce)
-  assert.equal(total(g, "food"), yieldPerField)
+  const plot = farm(g)
+  plot.crop = "ripe"
+  until(g, () => !!plot.produce)
+  assert.equal(total(g, "food"), forecast(plot))
   g.demolish(b.id)
   until(g, () => !s.sites.length)
-  assert.equal(total(g, "food"), yieldPerField)
+  assert.equal(total(g, "food"), forecast(plot))
 })
 test("Las partidas antiguas conservan el porcentaje de crecimiento y el generador al volver a guardar", () => {
   const raw = legacy()
@@ -265,12 +272,12 @@ test("Las partidas antiguas conservan el porcentaje de crecimiento y el generado
   for (const p of raw.people) p.job = null
   const restored = decode(JSON.parse(JSON.stringify(decode(raw))))
   assert.equal(restored.generator, 1)
-  assert.equal(restored.sites.find((b) => b.kind === "field")?.growth, growth / 2)
+  assert.equal(restored.plots[0].growth, growth / 2)
   assert.equal(fresh(raw.seed).generator, 3)
 })
 test("Dos residentes y una parcela mantienen el balance alimentario durante veinte días", () => {
   const g = game()
-  g.zone({ x: -6, y: -6 }, { x: 6, y: 6 })
+  starter(g)
   for (const [kind, x, y] of [
     ["hut", 1, -1],
     ["field", -1, 2],
@@ -280,6 +287,7 @@ test("Dos residentes y una parcela mantienen el balance alimentario durante vein
     assert.ok(g.place(kind, { x, y }))
   for (let i = 0; i < day * 200; i++) {
     g.tick()
+    if (!g.s.plots.length && g.s.sites.some((b) => b.kind === "field" && b.finished)) farm(g, 3)
     if (i % 300 === 0) {
       const wild = g.s.gathered.food
       assert.equal(total(g, "food") + g.s.eaten, wild + g.s.harvested)

@@ -1,14 +1,4 @@
-import {
-  beds,
-  dailyFood,
-  day,
-  goods,
-  growth,
-  pantryDays,
-  salvageRate,
-  storeLimit,
-  yieldPerField,
-} from "./content"
+import { beds, dailyFood, goods, immigration, pantryDays, salvageRate, storeLimit } from "./content"
 import { type Good, key, type Site, type State, type Stock } from "./model"
 
 export type Deposit = State["stores"][number]
@@ -44,9 +34,10 @@ export function reserve(s: State) {
   const total = { wood: 0, stone: 0, food: 0 }
   for (const store of s.stores) for (const g of goods) total[g] += store.stock[g]
   for (const b of s.sites) {
-    total.food += b.pantry + b.produce
+    total.food += b.pantry
     total.wood += b.output
   }
+  for (const plot of s.plots) total.food += plot.produce
   return total
 }
 export const availableDays = (s: State) =>
@@ -65,19 +56,10 @@ export function room(s: State, t: Deposit, item: Good) {
   return Math.max(0, space)
 }
 
+export const housing = (s: State) =>
+  beds * s.sites.filter((b) => b.kind === "hut" && b.finished && b.demolition === null).length
 export function migration(s: State) {
-  const n = s.people.length
-  const active = s.sites.filter((b) => b.finished && b.demolition === null)
-  if (active.filter((b) => b.kind === "hut").length * beds <= n) return "housing"
-  if (s.people.some((p) => p.job?.action === "arrive" || p.hunger >= 80 || p.energy < 10)) return "welfare"
-  if (reserve(s).food < (n === 1 ? 2 : (n + 1) * dailyFood)) return "food"
-  if (n > 1) {
-    const growing = active.filter(
-      (b) => b.kind === "field" && (b.crop === "grow" || b.crop === "ripe"),
-    ).length
-    if ((growing * yieldPerField * day) / growth < dailyFood * n) return "farm"
-    if (!active.some((b) => b.kind === "store" || b.kind === "fire")) return "prosperity"
-  }
-  return "welcome"
+  if (housing(s) <= s.people.length) return "housing"
+  return s.people.some((p) => p.job?.action === "arrive") ? "arriving" : "welcome"
 }
-export const arrivalTime = (s: State) => (s.people.length === 1 ? 22 : day * 0.75)
+export const arrivalTime = (s: State) => (s.people.length === 1 ? immigration.first : immigration.interval)

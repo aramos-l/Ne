@@ -1,8 +1,14 @@
 import { basins } from "./basins"
-import { maturity } from "./content"
+import { agriculture, maturity } from "./content"
 import { type Good, key, type Pos, type State } from "./model"
 export const chunkSize = 16
-export type Cell = Pos & { water: boolean; lush: number; resource?: Good; variant: number }
+export type Cell = Pos & {
+  water: boolean
+  fertility?: number
+  lush: number
+  resource?: Good
+  variant: number
+}
 
 import { hash, noise, seedOf } from "./noise"
 
@@ -106,6 +112,26 @@ export class World {
       this.chunks.set(id, chunk)
     }
     return chunk[(y - cy * n) * n + x - cx * n]
+  }
+  fertility(p: Pos) {
+    const c = this.cell(p.x, p.y)
+    if (c.water) return 0
+    if (c.fertility !== undefined) return c.fertility
+    const radius = agriculture.shoreRadius
+    let nearest = radius
+    for (let i = -radius; i <= radius; i++)
+      for (let j = -radius; j <= radius; j++) {
+        const d = i * i + j * j
+        if (d < nearest * nearest && this.cell(p.x + i, p.y + j).water) nearest = Math.sqrt(d)
+      }
+    const soil = noise(p.x / 10, p.y / 10, this.seed + 304)
+    c.fertility = Math.round(
+      agriculture.soilBase +
+        agriculture.vegetation * c.lush +
+        agriculture.soilVariation * soil +
+        (agriculture.riverBonus * (radius - nearest)) / (radius - 1),
+    )
+    return c.fertility
   }
   stage(p: Pos) {
     const t = this.state.plants[key(p)]

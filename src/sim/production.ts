@@ -1,4 +1,5 @@
-import { capacity, centers, goods, harvest, maturity, plans, sawTime, yieldPerField } from "./content"
+import { expected } from "./agriculture"
+import { capacity, centers, dailyFood, forest, goods, harvest, maturity, plans, sawTime } from "./content"
 import { reserve, room } from "./economy"
 import { type Good, key, type Person, type Pos, type Site, type State } from "./model"
 
@@ -19,7 +20,11 @@ export function assign(s: State, person: number, id: number, replace = 0) {
   for (const a of [old, p])
     if (a) {
       a.workplace = a === p ? id : 0
-      if (a.job?.action === "saw" || a.job?.action === "collect") a.job = null
+      if (
+        a.job &&
+        ["saw", "collect", "plant", "prepare", "sow", "tend", "reap", "carryCrop"].includes(a.job.action)
+      )
+        a.job = null
       a.idle = 0
     }
   return true
@@ -47,7 +52,7 @@ export const quantity = (s: State, p: Pos, item: Good) =>
   item === "wood" &&
   ((s.regrowth[key(p)] && !s.cleared[key(p)]) ||
     s.clock - (s.plants[key(p)]?.planted ?? -maturity) < maturity)
-    ? 2
+    ? forest.young
     : harvest[item].amount
 export const cutTime = (item: Good) => harvest[item].time - (item === "wood" ? sawTime : 0)
 
@@ -56,15 +61,15 @@ export function demand(s: State, item: Good, ignore = 0) {
   let pending = 0
   for (const p of s.people) pending += p.bag[item] + (item === "wood" ? p.raw : 0)
   for (const o of s.orders)
-    if (o.id !== ignore && o.item === item && (o.auto || s.people.some((p) => p.job?.target === o.id)))
+    if (
+      o.id !== ignore &&
+      o.item === item &&
+      (o.clear || o.auto || s.people.some((p) => p.job?.target === o.id))
+    )
       pending += quantity(s, o, item)
   const need = item === "food" ? 0 : s.sites.reduce((n, b) => n + plans[b.kind][item] - b.delivered[item], 0)
-  const crops =
-    item === "food"
-      ? s.sites.filter((b) => b.demolition === null && (b.crop === "grow" || b.crop === "ripe")).length *
-        yieldPerField
-      : 0
-  const min = item === "food" ? Math.max(3, 2 * s.people.length) : 0
+  const crops = item === "food" ? expected(s) : 0
+  const min = item === "food" ? Math.max(3, dailyFood * s.people.length) : 0
   const desired = need + Math.max(min, target(s, item) - crops)
   return desired - stock - pending
 }
@@ -100,19 +105,27 @@ export function millState(s: State, b: Site) {
   )
     return "working"
   if (demand(s, "wood") <= 0) return "enough"
-  if (!s.zones.some((z) => !z.mill || z.mill === b.id) && !s.orders.some((o) => o.item === "wood" && !o.auto))
+  if (
+    !s.zones.some((z) => !z.plant && z.mill === b.id) &&
+    !s.orders.some((o) => o.item === "wood" && !o.auto)
+  )
     return "zone"
   if (
     !outlet(s, "wood") ||
-    (space(s, "wood") < capacity &&
+    (space(s, "wood") < harvest.wood.amount &&
       !s.sites.some((b) => !b.finished && b.delivered.wood < plans[b.kind].wood))
   )
     return "space"
   return "waiting"
 }
 export function supplyAreas(s: State, item: Good) {
-  return item === "wood" ? s.zones : [{ x: -14, y: -14, end: { x: 14, y: 14 }, id: 0, mill: 0 }]
+  return item === "wood"
+    ? s.zones.filter((z) => !z.plant && z.mill)
+    : [{ x: -14, y: -14, end: { x: 14, y: 14 }, id: 0, mill: 0 }]
 }
 
-export const eligible = (worker: Person, mill: number) =>
-  !worker.workplace || !mill || worker.workplace === mill
+export const eligible = (s: State, worker: Person, mill: number) =>
+  !worker.workplace ||
+  !mill ||
+  worker.workplace === mill ||
+  s.sites.some((b) => b.kind === "field" && b.id === worker.workplace)
