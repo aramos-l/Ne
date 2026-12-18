@@ -129,3 +129,10 @@ Población muestra el impedimento actual o el tiempo de acogida que falta bajo c
 Los selectores de prioridades y el permiso de trabajos secundarios se retiran. Los puestos siguen siendo editables. La ficha de habitante reúne actividad, destino, jornada, necesidades, bienestar y pertenencia al hogar. Los rasgos y habilidades se despliegan a petición. Una actividad de ocio conserva su nombre aunque exista un encargo pendiente en el asentamiento.
 
 Mantener en reserva separa las existencias de la cifra editable. La ayuda sobre el objetivo explica su reposición. Un signo de exclamación por recurso abre la gestión pertinente y su ayuda indica la causa. Evitar duplicar avisos como eventos históricos. La selección de terreno para reforestar se activa desde Reservas. La herramienta muestra una instrucción mientras está activa.
+
+## Ne v0.2.1
+
+- Población se abre desde la cifra de habitantes y plazas de la barra superior o con P. La lista muestra el bienestar. Horario permite elegir actividad y pintar horas con clic o arrastre. El restablecimiento afecta solo a la partida actual.
+- Reservar una altura estable para actividad y destino. Usar nombres visibles, iconos con ayuda, cifras y desplegables. Los identificadores internos y las coordenadas quedan fuera de la ficha.
+- El lápiz permite nombrar edificios y planos. Usar el nombre predeterminado como referencia estable. En los puestos, ordenar por habilidad relevante e indicar el otro centro cuando corresponda.
+- Las zonas se gestionan desde su aserradero o granja. Mostrar fertilidad, media y producción prevista durante la selección agrícola. Mantener el acceso manual a la capa junto a los controles de cámara.

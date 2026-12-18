@@ -840,3 +840,29 @@ El estado de cada reserva distingue desactivación, espera, producción, cobertu
 La tala deja el terreno despejado indefinidamente. Los arbustos sí rebrotan. Reforestar encarga una plantación por clic o una retícula espaciada cada dos casillas sobre un área de hasta 16 × 16. Se evitan caminos, huellas, agua, recursos, rutas ocupadas y cierres de paso. Se asume que hay semillas locales. Plantar requiere doce unidades de trabajo y se puede cancelar antes de terminar. La semilla brota al 10 % del ciclo y se convierte en árbol joven al 40 %. La madurez llega a los tres años, 48 días del juego. Solo los adultos entran en la tala automática. Cortar manualmente un árbol joven da dos unidades frente a cinco del adulto. Para obtener más madera a corto plazo se pueden autorizar nuevos bosques.
 
 Una parcela de seis casillas pasa por preparación, siembra, 42 horas de crecimiento y cosecha. La siega requiere cuatro unidades de trabajo por casilla más 1,6 por alimento, cuarenta en total. A rendimiento inicial son unos veinte segundos simulados de trabajo efectivo. Al terminar aparecen diez alimentos, cinco en la mochila y cinco en la parcela. Hace falta espacio para evacuar cada lote. El ciclo deja margen para las pausas y los dos viajes. Cinco parcelas cercanas, un almacén y despensas han sostenido a diez adultos en la prueba de Valle. La distancia y la disponibilidad de manos pueden alterar ese equilibrio.
+
+## 21. Granjas y vida en la aldea · v0.2.1
+
+Esta revisión sustituye los valores y las reglas anteriores que cambian a continuación. El jugador orienta el trabajo mediante planos, zonas, oficios y reservas. Cada habitante organiza su actividad concreta.
+
+### Primeros pasos
+
+La vivienda primitiva se llama Cabaña y cuesta 18 de madera y 4 de piedra. Mantiene sus dos plazas. El resto de costes permanece igual. Cada árbol adulto da cuatro unidades, uno joven da dos y los tocones no rebrotan. Los arbustos vuelven a dar bayas al cabo de 14 a 20,3 días si el lugar sigue siendo apto. Cada adulto consume dos alimentos al día.
+
+Una cama disponible permite la llegada de otra persona, aunque aún no haya agricultura ni provisiones. La primera espera es de 22 segundos simulados y las siguientes duran tres cuartos de día. Solo se admite una llegada en camino a la vez. La persona ya cuenta como residente durante el trayecto. La alimentación sigue siendo responsabilidad de la comunidad.
+
+Los nombres se numeran al colocar planos por tipo, sin reutilizar números. Un nombre personalizado se puede borrar para recuperar el original. Los almacenes comparten cien plazas entre todos los recursos admitidos. Los filtros y el contenido pueden diferir.
+
+### Trabajo y vida cotidiana
+
+- El coste pendiente de las obras se compara con las existencias, las cargas, los troncos y las extracciones comprometidas. Se busca antes el material necesario para avanzar. Las órdenes manuales siguen vigentes aunque se haya cubierto una reserva.
+- Un plano puede ocupar recursos recolectables y rutas. Se despeja antes de recibir materiales. Las tareas exclusivas de despeje se retiran al cancelar. Los recursos ya obtenidos permanecen. La solidez empieza con el trabajo físico de construcción, una vez comprobados los accesos y la salida de los ocupantes.
+- La tala automática y la reforestación se delimitan desde el aserradero. El despeje y las marcas manuales son independientes. Los árboles plantados maduran en tres años. Retirar una zona conserva los ejemplares plantados.
+- El horario común se edita por horas. Inicialmente se duerme de 22 a 6, se desayuna de 6 a 8, se trabaja de 8 a 12 y de 14 a 18, se come y descansa de 12 a 14 y queda tiempo libre de 18 a 22. Los rasgos personales desplazan las transiciones. Se mantienen los viajes anticipados, el trabajo parcial y las pausas por necesidades.
+- Los participantes en el ocio eligen un lugar libre en el perímetro. Las visitas no bloquean la navegación de los demás.
+
+### Agricultura
+
+Una granja de 1 × 2 cuesta cuatro de madera y admite hasta tres agricultores. Desde ella se asignan zonas rectangulares de suelo libre de hasta 16 × 16 cada una. Un agricultor trabaja una zona a la vez. Varias personas pueden atender zonas diferentes. La superficie, la habilidad, los viajes y el almacenamiento determinan la producción efectiva. Al cambiar los límites se reinicia la siembra, previa confirmación. Hay que retirar primero la cosecha pendiente. Eliminar una zona deja la comida recogida en una pila.
+
+El terreno se prepara al crear el cultivo. Se siembra, se cuida a mitad del crecimiento y se cosecha. Se necesita espacio de entrega para retirar la producción en lotes de hasta cinco unidades. La fertilidad depende del paisaje y de la proximidad al agua hasta ocho casillas. A 50 sobre 100, seis casillas dan diez alimentos y necesitan 42 horas de crecimiento. El rendimiento varía hasta un 23 % y el tiempo hasta un 16 % en sentido inverso. La duración real del ciclo también incluye trabajo, pausas, espera de cuidados y transporte. Quedan fuera el riego, los pozos, la pesca y la hidratación.

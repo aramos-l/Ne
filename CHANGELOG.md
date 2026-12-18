@@ -1,5 +1,14 @@
 # Cambios de Ne
 
+## 0.2.1 · Granjas y vida en la aldea
+
+- La cabaña cuesta 18 de madera y 4 de piedra. Los árboles adultos aportan cuatro de madera y requieren replantación. Los arbustos tardan al menos catorce días en rebrotar.
+- Las obras tienen en cuenta las existencias, los lotes reservados y las cargas en tránsito. Se puede colocar un plano sobre recursos y recorridos. Al empezar la obra se comprueban los accesos y se desvían las rutas afectadas.
+- La vivienda disponible permite nuevas llegadas sin exigir cultivos. Población reúne bienestar y horario editable. Las actividades sociales reparten los puntos de encuentro.
+- Nombres editables y numeración por tipo, barras con iconos y fichas estables. Las candidaturas se ordenan por habilidad. Los almacenes reparten visualmente el espacio según las existencias reales.
+- Tala y reforestación desde el aserradero. Las granjas organizan agricultores y zonas con preparación, siembra, cuidados, crecimiento, cosecha y transporte. La capa de fertilidad muestra la ventaja de las riberas.
+- Formato 5 con migración desde formatos 1 a 4. Las parcelas antiguas se adaptan y el exceso de materiales entregados a cabañas queda en el mapa. Consulta [las reglas de migración](docs/SAVES.md).
+
 ## 0.2.0 · Un lugar al que llamar hogar
 
 - Los habitantes eligen sus tareas. Desaparecen las prioridades individuales y el permiso de trabajos secundarios. La asignación de puestos sigue en manos del jugador.

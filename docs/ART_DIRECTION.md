@@ -98,3 +98,9 @@ La primera vivienda se reconoce por su planta redonda, sus postes desiguales ata
 El aserradero deja a la vista su banco de trabajo bajo un entramado abierto. En el almacén, la señal de madera suspendida del alero representa los filtros y el material del interior representa las existencias. Los planos usan la misma señal. Aparece desde el 80 % de zoom. Una caja indica admisión general y una raya indica cierre.
 
 Se ve la tierra removida, después el brote y finalmente las dos tallas del árbol. La siega retira espigas según el avance. Las herramientas, el gesto de comer y las señales de conversación dependen de la actividad. Para futuras cabañas de madera se puede consultar el diseño previo en la revisión `987307a`.
+
+## Ne v0.2.1
+
+La cabaña conserva el perfil bajo y la paja del antiguo refugio. La granja es estrecha y se reconoce por el cereal en la entrada. Los surcos y las plantas ocupan la superficie delimitada. El almacén apila troncos, piedras y sacos según el contenido real, de abajo arriba. El cartel del tejado indica los filtros incluso durante la obra. Los símbolos se ocultan a gran distancia. Un pequeño martillo ocre distingue la retirada para construir de las marcas de recolección.
+
+La capa de fertilidad usa cinco tonos semitransparentes de ocre a verde oscuro sobre suelo apto. Respetar la lectura de vegetación, riberas, personas y edificios. Reservar los contornos numerados para la gestión del centro seleccionado.

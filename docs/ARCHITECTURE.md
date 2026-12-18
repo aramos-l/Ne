@@ -6,13 +6,13 @@ El cliente estático usa TypeScript, Vite, Phaser 3 en modo Canvas y HTML/CSS. P
 
 El reloj avanza a pasos fijos de 100 ms simulados. El estado serializable contiene semilla, reloj, contadores de identidad, habitantes, designaciones, obras e inventarios. El terreno base se calcula en coordenadas globales por semilla. Los chunks son cachés descartables. Una lista de cambios por coordenada mantiene la extracción al volver a visitar una zona.
 
-Cada habitante valora las tareas disponibles al quedar libre. Cada habitante conserva su encargo y carga. Las asignaciones activas reservan la extracción, el transporte y el trabajo de obra. Las rutas se calculan al aceptar o recuperar una tarea. Se llega hasta una casilla vecina antes de trabajar. Los planos sólidos se incorporan a la navegación desde su colocación. La entrega de materiales precede al avance de obra. Al cancelar, el material entregado queda físicamente disponible en el lugar y el que viaja vuelve al depósito.
+Cada habitante valora las tareas disponibles al quedar libre. Cada habitante conserva su encargo y carga. Las asignaciones activas reservan la extracción, el transporte y el trabajo de obra. Las rutas se calculan al aceptar o recuperar una tarea. Se llega hasta una casilla vecina antes de trabajar. El plano reserva su huella para edificar y deja pasar a los habitantes hasta que comienza la construcción. El despeje tiene órdenes por casilla. La primera unidad de trabajo exige una huella vacía y accesible y recalcula los trayectos afectados. La entrega de materiales precede al avance de obra. Al cancelar, el material entregado queda físicamente disponible en el lugar y el que viaja vuelve al depósito.
 
 ## Persistencia y evolución
 
 IndexedDB guarda instantáneas versionadas. El archivo JSON comparte el mismo contrato. Una única puerta de validación y migración precede a la restauración. Las importaciones reciben un espacio propio. El renderizado, la caché de terreno y los controles transitorios quedan fuera de las partidas. Los servicios externos no participan en el juego.
 
-## Módulos de la v0.2
+## Módulos de la v0.2.1
 
 | Ruta | Responsabilidad |
 | --- | --- |
@@ -23,6 +23,7 @@ IndexedDB guarda instantáneas versionadas. El archivo JSON comparte el mismo co
 | `src/sim/leisure.ts` | Destinos de ocio, encuentros entre dos habitantes y familiaridad |
 | `src/sim/diagnostics.ts` | Estado de producción y causas de bloqueo derivadas del mundo |
 | `src/sim/production.ts` | Centros, puestos, reservas objetivo y lotes pendientes |
+| `src/sim/agriculture.ts` | Aptitud del terreno, selección, rendimiento y fases físicas de cultivo |
 | `src/sim/land.ts` | Rebrotes, maduración y tramos de caminos |
 | `src/sim/noise.ts`, `basins.ts` | Hash, ruido continuo y geometría de cuencas |
 | `src/sim/world.ts` | Generador versionado y caché de 96 chunks de 16 × 16 casillas |
@@ -37,7 +38,7 @@ El tiempo de cada fotograma alimenta un acumulador limitado a 250 ms para evitar
 
 La extracción reserva una coordenada mediante su identificador de encargo. Una obra admite una sola asignación activa. Al reservar una carga, otras personas descuentan esa cantidad del saldo utilizable del depósito. La retirada física ocurre al llegar. La entrega mueve el contenido de la mochila al plano. Cada unidad tiene una sola ubicación.
 
-La colocación comprueba terreno, objetos, rutas activas, accesos a almacenes y conectividad de la zona circundante. El cálculo de una ruta tiene un presupuesto de 2400 expansiones. Los intentos fallidos de extracción se apartan hasta un cambio en el terreno o un nuevo intento periódico. Para piedra y bayas se buscan recursos a catorce casillas por eje del origen. Para madera se exploran únicamente las zonas autorizadas. Fuera de esas zonas, se pueden marcar recursos accesibles manualmente.
+La colocación comprueba terreno, objetos incompatibles, accesos a almacenes y conectividad de la zona circundante. El cálculo de una ruta tiene un presupuesto de 2400 expansiones. Los intentos fallidos de extracción se apartan hasta un cambio en el terreno o un nuevo intento periódico. Para piedra y bayas se buscan recursos a catorce casillas por eje del origen. Para madera se exploran únicamente las zonas autorizadas. Fuera de esas zonas, se pueden marcar recursos accesibles manualmente.
 
 Las pruebas de integración de la simulación comparan la partida continua con la restaurada. Para la revisión gráfica, comprueba el menú, el fundador, la selección por área, los planos y sus entregas, el paso de la noche, los edificios terminados y el guardado en un navegador de escritorio.
 
@@ -67,15 +68,15 @@ El modelo produce cuencas estilizadas. A gran distancia puede apreciarse la orie
 - El depósito provisional se identifica por ID. Los almacenes con espacio y filtro compatible se eligen primero. El depósito permanece hasta que hay un almacén operativo, no quedan existencias ni encargos de origen o destino. Las pilas de recuperación sirven como origen de carga.
 - Las zonas se redibujan como rectángulos de hasta 64 × 64 casillas. La búsqueda descarta coordenadas ya reservadas y comprueba acceso. A* pondera el coste de los caminos y reduce la heurística según la velocidad máxima. La regeneración de arbustos revisa fechas de simulación cada diez segundos y aplaza un día cualquier intento que pudiera bloquear rutas, edificios, personas, depósitos o caminos.
 
-## Verificación de la v0.2
+## Verificación de la v0.2.1
 
-La prueba de integración en `tests/growth.test.ts` inicia Valle con inventarios vacíos y coloca planos a medida que hay sitio. Comprueba los balances durante 64 días, con nueve llegadas a pie, cinco viviendas, cinco parcelas, un almacén y un aserradero. También prueba restauraciones, reservas compartidas, cambios de puesto, rendimiento del trabajo, demolición, movimiento y regeneración. La prueba geográfica compara muestras a ambos lados de los límites de chunk y la proporción de tierra en siete semillas.
+La prueba de integración en `tests/growth.test.ts` inicia Valle con inventarios vacíos y coloca planos a medida que hay sitio. Comprueba los balances durante 64 días, con nueve llegadas a pie, cinco viviendas, dos granjas con cuatro zonas y cuatro agricultores, un almacén, una hoguera y un aserradero. También prueba restauraciones, reservas compartidas, cambios de puesto, rendimiento del trabajo, demolición, movimiento y regeneración. La prueba geográfica compara muestras a ambos lados de los límites de chunk y la proporción de tierra en siete semillas.
 
 La prueba registra actividades reales y exige al menos diez días consecutivos con diez personas alojadas, reservas de un día y hambre por debajo de 85. En `tests/home.test.ts` se fuerzan interrupciones, rutas imposibles, cambios de filtros y objetivos, escasez de personal y cambios de etapa forestal. El caso del leñador único comprueba que una meta grande deja avanzar una obra.
 
-## Vida diaria en v0.2
+## Vida diaria en v0.2.1
 
-`profile` deriva rasgos y aptitudes de la semilla y el ID. `schedule` aplica variaciones a las horas de `routine`. El trabajo empieza en la casilla de acceso. Cada segundo se reevalúan las interrupciones por horario y necesidades, con margen para acabar. Cada labor acumulable conserva el progreso en la orden, el edificio, el camino o la plantación. `lastWork` contribuye al orden de las categorías y evita repetir siempre la primera. El estado de la tarea sigue siendo la reserva exclusiva. Al interrumpirla se conserva la carga.
+`profile` deriva rasgos y aptitudes de la semilla y el ID. `defaultHours` traduce `routine` en 24 franjas por partida. `phase` y `wakeDelay` comparten los desplazamientos individuales calculados por `shift`. El trabajo empieza en la casilla de acceso. Cada segundo se reevalúan las interrupciones por horario y necesidades, con margen para acabar. Cada labor acumulable conserva el progreso en la orden, el edificio, el camino o la plantación. `lastWork` contribuye al orden de las categorías y evita repetir siempre la primera. El estado de la tarea sigue siendo la reserva exclusiva. Al interrumpirla se conserva la carga.
 
 El tiempo de trabajo en el terreno usa `laborRate` de 1,85 para compensar dos turnos que juntos ocupan aproximadamente cien de los trescientos segundos del día. El manejo de cargas tiene su propio ritmo. `practice` aplica una ventaja proporcional a la habilidad previa y reduce el aprendizaje conforme aumenta la práctica. La bonificación profesional se aplica por separado una vez. La tasa de hambre equivale a dos raciones diarias y `sated` lleva el crédito de una comida anticipada.
 
@@ -83,8 +84,23 @@ El tiempo de trabajo en el terreno usa `laborRate` de 1,85 para compensar dos tu
 
 Los diagnósticos consultan demanda, órdenes, reservas, filtros, tamaño de lote, rutas y elegibilidad en las zonas autorizadas. Se calculan al actualizar la interfaz y no se guardan. La búsqueda de acceso comparte el límite de navegación de la simulación. A distancias extremas un camino puede exceder ese presupuesto o una jornada. El coste aumenta con el número de rutas fallidas y el tamaño de las zonas.
 
-## Comprobaciones locales de la v0.2
+## Antecedentes de pruebas de la v0.2
 
 En la prueba ampliada de Valle, con una zona inicial de 35 × 35, objetivo de 35 alimentos y dos planos simultáneos como máximo, se alcanzaron diez habitantes el día 33. Se guardó y validó el estado al cierre de cada día hasta el 72. Desde esa instantánea se excluyó la piedra del almacén y se dejaron transcurrir otros 24 días sin órdenes. En muestras por segundo de simulación, las existencias alimentarias mínimas fueron 102 unidades y el hambre máxima fue 76,04 sobre 100, redondeada al alza. Esas existencias incluyen despensas y cosechas por retirar. Los 72 000 pasos adicionales, con muestreo y sin dibujo, tardaron unos 0,63 segundos en el entorno de desarrollo. Las cifras dependen de la semilla, distancias, población e infraestructura.
 
 En Chromium se comprobaron avisos de madera, creación de zona y plantación, filtros, carteles del plano y del edificio, conversaciones, descanso, campos, ficha personal, guardado manual, importación de formato 3 y exportación de formato 4. La prueba del HTML autónomo se hizo por HTTP local. La política del navegador de pruebas impedía abrir directamente archivos del disco.
+
+## Agricultura y balance de la v0.2.1
+
+`World.fertility` combina vegetación, ruido espacial de baja frecuencia y distancia a las casillas de agua en un radio de ocho. El resultado se almacena en la caché descartable de cada casilla consultada. El generador de terreno no cambia. `arable` y `survey` se comparten entre el mapa, el editor de cultivo y la validación. Cada zona tiene una sola tarea activa. El trabajo requerido escala con la superficie y, al cosechar, también con el rendimiento. `produce` contabiliza los alimentos aún en la zona. La retirada los transfiere a la mochila y la logística ordinaria busca destino. El contador histórico del centro no se suma al inventario.
+
+En dos simulaciones locales de 80 días en Valle, con cinco árboles marcados al inicio, objetivo de 35 alimentos, dos granjas y hasta dos planos en curso, se validó el guardado cada día. En los últimos 42 días se dejó avanzar el asentamiento sin intervenir y se tomaron muestras cada segundo simulado. Las reservas incluyen despensas y cosechas por retirar, excluyen mochilas y cultivos en crecimiento.
+
+| Agricultores | Superficie total | Día de llegada a diez residentes | Mínimo de alimentos | Hambre máxima sobre 100 |
+| --- | --- | --- | --- | --- |
+| 2 | 32 casillas, dos zonas | 15 | 7 | 82,37 |
+| 4 | 40 casillas, cuatro zonas | 16 | 101 | 73,04 |
+
+El segundo caso tardó unos 1,7 segundos para los últimos 126 000 pasos, incluyendo muestreo y validaciones diarias sin renderizado. Varían a la vez mano de obra, zonas, distancias y producción. Los valores caracterizan estos escenarios y no garantizan la misma autonomía en otras semillas, distribuciones u horarios.
+
+En Chromium se revisaron las fichas y la navegación entre población, habitantes y centros a resoluciones de escritorio de 768 × 600 a 1440 × 900. Se probaron en local la edición del horario por clic y arrastre, nombres, candidatos, alta, cambio y eliminación de un cultivo, capa de suelo, reforestación, almacenes mixtos y exclusivos, importación de formato 4 y exportación de formato 5. Se comprobó el HTML autónomo servido por HTTP. Quedan fuera de esta verificación el almacenamiento desde disco, otros navegadores y el despliegue externo.

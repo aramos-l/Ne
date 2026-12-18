@@ -6,6 +6,7 @@ Hoja de ruta orientativa
 - v0.1.1 — Consolidación del inicio, logística, despensas, asignación de vivienda y continuidad de mundos.
 - v0.1.2 — Inmigración recurrente, geografía por cuencas, aserradero, zonas, reservas, regeneración y caminos de tierra.
 - v0.2 — Un lugar al que llamar hogar. Jornadas autónomas, personalidad, experiencia, bienestar, primeros vínculos, avisos de producción, reforestación y cosecha física.
+- v0.2.1 — Cabañas, horarios compartidos, despeje de planos, oficios y cultivos vinculados a granjas, fertilidad y gestión de bosques desde el aserradero. Integra los cambios previstos para la v0.2.2.
 - v0.3 — Una comunidad: relaciones, familias, descendencia y generaciones.
 - v0.4 — Más oficios, talleres y logística.
 - v0.5 — Un pueblo próspero: comercio, servicios, economía y urbanismo.
@@ -13,7 +14,7 @@ Hoja de ruta orientativa
 - v0.7 — La revolución tecnológica: energía, industria y automatización.
 - v0.8 — Más allá del horizonte: expediciones y nuevos asentamientos.
 
-La progresión prevista parte del refugio primitivo e incorpora después cabañas de madera, casas artesanales y viviendas avanzadas. La v0.2 solo incluye el refugio. Quedan por estudiar la propagación forestal muy lenta por semillas, el trabajo a gran distancia y el equilibrio en poblaciones mayores. La familiaridad entre dos personas servirá de base para las relaciones posteriores.
+La progresión prevista parte del refugio primitivo e incorpora después cabañas de madera, casas artesanales y viviendas avanzadas. En v0.2.1 el primer nivel se llama Cabaña y conserva su arquitectura primitiva. Quedan por estudiar la propagación forestal muy lenta por semillas, el trabajo a gran distancia y el equilibrio en poblaciones mayores. La familiaridad entre dos personas servirá de base para las relaciones posteriores.
 
 Una actualización de geografía pendiente de planificación podrá incorporar relieve, montañas, altitud y caudal a las cuencas del generador 3. Requerirá otro identificador de generador, pruebas de continuidad y compatibilidad con los mundos anteriores.
 
