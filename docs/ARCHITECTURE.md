@@ -12,7 +12,7 @@ Cada habitante valora las tareas disponibles al quedar libre. Cada habitante con
 
 IndexedDB guarda instantáneas versionadas. El archivo JSON comparte el mismo contrato. Una única puerta de validación y migración precede a la restauración. Las importaciones reciben un espacio propio. El renderizado, la caché de terreno y los controles transitorios quedan fuera de las partidas. Los servicios externos no participan en el juego.
 
-## Módulos de la v0.2.1
+## Módulos de la v0.3
 
 | Ruta | Responsabilidad |
 | --- | --- |
@@ -20,6 +20,12 @@ IndexedDB guarda instantáneas versionadas. El archivo JSON comparte el mismo co
 | `src/sim/content.ts` | Costes, rendimientos, ritmos y catálogo |
 | `src/sim/model.ts` | Esquemas Zod y tipos persistentes |
 | `src/sim/life.ts` | Perfil determinista, jornada, necesidades, aprendizaje y orden de trabajos |
+| `src/sim/resident.ts` | Creación de habitantes, identidad, nombre y aspecto |
+| `src/sim/history.ts` | Etapas, consumo, parentesco, memoria y crónica |
+| `src/sim/relationships.ts` | Percepciones individuales, encuentros y parejas |
+| `src/sim/households.ts` | Plazas, tutela, mudanzas y convivencia |
+| `src/sim/families.ts` | Estabilidad, decisión de tener hijos y nacimiento |
+| `src/sim/generations.ts` | Avance de edades, ciclos sociales, fallecimientos y conservación de cargas |
 | `src/sim/leisure.ts` | Destinos de ocio, encuentros entre dos habitantes y familiaridad |
 | `src/sim/diagnostics.ts` | Estado de producción y causas de bloqueo derivadas del mundo |
 | `src/sim/production.ts` | Centros, puestos, reservas objetivo y lotes pendientes |
@@ -28,7 +34,7 @@ IndexedDB guarda instantáneas versionadas. El archivo JSON comparte el mismo co
 | `src/sim/noise.ts`, `basins.ts` | Hash, ruido continuo y geometría de cuencas |
 | `src/sim/world.ts` | Generador versionado y caché de 96 chunks de 16 × 16 casillas |
 | `src/sim/navigation.ts` | A* ortogonal, ocupación y acceso a los bordes de las obras |
-| `src/sim/economy.ts` | Asignación residencial, autonomía, capacidad y saldos reservados |
+| `src/sim/economy.ts` | Autonomía, capacidad y saldos reservados |
 | `src/sim/settlement.ts` | Avance de la sociedad, planificación, reservas y cambios de inventario |
 | `src/art/` | Pinceles, suelo, naturaleza, aldea y composición por profundidad |
 | `src/ui/` | Entradas, cámara, vistas HTML, iconos, estilos y diccionario español |
@@ -38,7 +44,7 @@ El tiempo de cada fotograma alimenta un acumulador limitado a 250 ms para evitar
 
 La extracción reserva una coordenada mediante su identificador de encargo. Una obra admite una sola asignación activa. Al reservar una carga, otras personas descuentan esa cantidad del saldo utilizable del depósito. La retirada física ocurre al llegar. La entrega mueve el contenido de la mochila al plano. Cada unidad tiene una sola ubicación.
 
-La colocación comprueba terreno, objetos incompatibles, accesos a almacenes y conectividad de la zona circundante. El cálculo de una ruta tiene un presupuesto de 2400 expansiones. Los intentos fallidos de extracción se apartan hasta un cambio en el terreno o un nuevo intento periódico. Para piedra y bayas se buscan recursos a catorce casillas por eje del origen. Para madera se exploran únicamente las zonas autorizadas. Fuera de esas zonas, se pueden marcar recursos accesibles manualmente.
+La colocación comprueba terreno, objetos incompatibles, accesos a almacenes y conectividad de la zona circundante. El cálculo de una ruta tiene un presupuesto de 2400 expansiones. Los intentos fallidos de extracción se apartan hasta un cambio en el terreno o un nuevo intento periódico. Para piedra sin zona de cantera y para bayas se buscan recursos a catorce casillas por eje del origen. Para madera se exploran únicamente las zonas autorizadas. Fuera de esas zonas, se pueden marcar recursos accesibles manualmente.
 
 Las pruebas de integración de la simulación comparan la partida continua con la restaurada. Para la revisión gráfica, comprueba el menú, el fundador, la selección por área, los planos y sus entregas, el paso de la noche, los edificios terminados y el guardado en un navegador de escritorio.
 
@@ -104,3 +110,24 @@ En dos simulaciones locales de 80 días en Valle, con cinco árboles marcados al
 El segundo caso tardó unos 1,7 segundos para los últimos 126 000 pasos, incluyendo muestreo y validaciones diarias sin renderizado. Varían a la vez mano de obra, zonas, distancias y producción. Los valores caracterizan estos escenarios y no garantizan la misma autonomía en otras semillas, distribuciones u horarios.
 
 En Chromium se revisaron las fichas y la navegación entre población, habitantes y centros a resoluciones de escritorio de 768 × 600 a 1440 × 900. Se probaron en local la edición del horario por clic y arrastre, nombres, candidatos, alta, cambio y eliminación de un cultivo, capa de suelo, reforestación, almacenes mixtos y exclusivos, importación de formato 4 y exportación de formato 5. Se comprobó el HTML autónomo servido por HTTP. Quedan fuera de esta verificación el almacenamiento desde disco, otros navegadores y el despliegue externo.
+
+## Generaciones · v0.3
+
+Las descripciones y mediciones de versiones anteriores se conservan como antecedentes. Para las reglas vigentes véase también el apartado 22 del documento maestro.
+
+El paso de simulación sigue siendo de 100 ms. Cada segundo de juego, `advanceSociety` acumula edad individual y comprueba gestaciones. Cada treinta segundos observa encuentros durante descansos compartidos. Cada día procesa vínculos, convivencia y decisiones reproductivas. No se usa la fecha del equipo. Las variaciones se obtienen mediante funciones deterministas de las identidades y el momento simulado. Los parámetros de equilibrio se agrupan en `content.ts`, principalmente `generations`, `immigration`, `specialistRate`, `harvest`, `growthFactor` y `agriculture`.
+
+La residencia se deriva de `home`, el centro de `workplace` y el parentesco de `parents`. El grupo familiar tiene ID independiente y conserva las fechas de convivencia y gestación. La pareja se comprueba en ambos sentidos. La afinidad y el historial de contacto son direccionales. Los hijos adultos conservan la filiación al dejar el grupo familiar. La sobreocupación permite quedarse en casa hasta encontrar otra plaza. Los fallecidos se archivan fuera de la lista activa. Sus cargas quedan en pilas, con troncos separados para que pasen por la preparación.
+
+Los centros comparten el catálogo, la asignación y el cálculo de productividad. La velocidad profesional sustituye al bono ordinario de aprendizaje en tareas de oficio. Edad y hambre se aplican además a la velocidad efectiva. La referencia histórica `zone.mill` identifica al centro responsable de una zona de tala o de cantera. La granja agrupa sus casillas por `farm`. Cada casilla tiene un ID para reservar trabajo, estado y fertilidad propios. El redibujo conserva los registros de la intersección. La estimación redondea fracciones con una función determinista de la posición, igual que la cosecha. Se pueden encadenar cosechas a tres pasos de distancia si caben en la carga.
+
+### Pruebas y alcance
+
+- `npm test` incluye la fundación desde inventarios vacíos, nueve llegadas, cinco cabañas, dos granjas de 6 × 6 y cuatro agricultores en una sesión de 64 días. Las comprobaciones de saldo incluyen despensas, producción en espera, entregas, cargas y comida consumida.
+- `npm run generations -- 620 aldea.json` reproduce la prueba acelerada sin gráficos y exporta el estado final pausado. El archivo de salida es opcional. Se parte de diez adultos en una partida de la v0.2.1, se preparan dos zonas despejadas de 9 × 7, se cubren vacantes agrícolas al inicio de cada día hasta tres personas por granja y se encargan dos cabañas durante el relevo. Las relaciones, llegadas, mudanzas y nacimientos quedan a cargo de la simulación.
+- En 620 días adicionales se alcanzaron tres generaciones y un máximo de 22 habitantes, con 18 nacimientos, 20 fallecimientos y 18 habitantes al cierre. El mínimo diario observado al cierre fue 91 alimentos en reservas y el hambre máxima en esas muestras fue 85 sobre 100. Se compararon inventarios y la igualdad del estado tras decodificar cada día. Estas mediciones no describen todos los instantes ni garantizan autosuficiencia con menos terreno o personal. Un ensayo previo de 84 casillas y viajes individuales agotó la comida hacia el día 121.
+- En Chromium se comprobó la compilación local con importación de formato 5, exportación y restauración en formato 6, asignación de cantero y zona, redibujo agrícola, cartel de almacén, población, crónica y navegación familiar. Se revisó la interfaz de escritorio a 768 × 600, 1024 × 640, 1366 × 768 y 1440 × 900. Se probó el HTML autónomo por HTTP con nombre de edificio, horario y exportación. Quedan fuera otros navegadores, el almacenamiento desde disco y el despliegue externo.
+
+El trabajo compartido y la convivencia se aproximan mediante coincidencia diaria en un mismo centro o vivienda. La atención a bebés y la gestación son abstractas. Si no queda ningún adulto vivo, la tutela queda pendiente de una llegada o mayoría de edad. Las comparaciones sociales por parejas crecen de forma cuadrática con la población viva. Conviene medir poblaciones mayores y crónicas largas antes de ampliar estos sistemas.
+
+Dos ejecuciones completas de 620 días dieron archivos finales idénticos byte a byte. En este entorno tardaron aproximadamente 54 y 52 segundos, incluidas las comprobaciones diarias y sin renderizado. La batería de 80 pruebas, Biome, la comprobación de tipos y la compilación de producción pasaron. Vite mantiene el aviso por tamaño del paquete principal y elimina anotaciones de Zod durante la compilación.

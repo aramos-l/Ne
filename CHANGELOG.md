@@ -1,5 +1,15 @@
 # Cambios de Ne
 
+## 0.3.0 · Generaciones
+
+- Relaciones individuales, encuentros, amistades, recuerdos, parejas y hogares autónomos. Las cabañas distinguen dos plazas adultas y dos de menores. Los hijos adultos buscan vivienda sin perder la suya.
+- Gestaciones de 4,5 días, nacimientos, cinco etapas de vida, aprendizaje y fallecimiento natural. Un año de vida dura seis días. Se conservan las familias, la historia y los materiales transportados.
+- Árbol familiar navegable, fichas históricas, crónica con participantes, ocupación real y filtros de población por edad.
+- Puesto de cantera y cantería. Leñadores, agricultores y canteros progresan del doble al triple de la velocidad básica en sus tareas. Cada árbol adulto sigue proporcionando cuatro maderas. Se suspende la reforestación.
+- Granja de mayor volumen visual y una zona editable. Preparación, siembra, cuidados, crecimiento y cosecha por casilla. El crecimiento dura un 50 % más. Los carteles de almacén muestran los recursos admitidos sobre el tejado.
+- Guardado en [formato 6](docs/SAVES.md) con migración desde los formatos anteriores. Se agrupan las zonas agrícolas sin perder lo recogido y se cancelan las plantaciones forestales pendientes.
+- Pruebas de simulación, migración y relevo familiar. El escenario de tres generaciones se reproduce con `npm run generations`.
+
 ## 0.2.1 · Granjas y vida en la aldea
 
 - La cabaña cuesta 18 de madera y 4 de piedra. Los árboles adultos aportan cuatro de madera y requieren replantación. Los arbustos tardan al menos catorce días en rebrotar.

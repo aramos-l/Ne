@@ -866,3 +866,41 @@ Los nombres se numeran al colocar planos por tipo, sin reutilizar números. Un n
 Una granja de 1 × 2 cuesta cuatro de madera y admite hasta tres agricultores. Desde ella se asignan zonas rectangulares de suelo libre de hasta 16 × 16 cada una. Un agricultor trabaja una zona a la vez. Varias personas pueden atender zonas diferentes. La superficie, la habilidad, los viajes y el almacenamiento determinan la producción efectiva. Al cambiar los límites se reinicia la siembra, previa confirmación. Hay que retirar primero la cosecha pendiente. Eliminar una zona deja la comida recogida en una pila.
 
 El terreno se prepara al crear el cultivo. Se siembra, se cuida a mitad del crecimiento y se cosecha. Se necesita espacio de entrega para retirar la producción en lotes de hasta cinco unidades. La fertilidad depende del paisaje y de la proximidad al agua hasta ocho casillas. A 50 sobre 100, seis casillas dan diez alimentos y necesitan 42 horas de crecimiento. El rendimiento varía hasta un 23 % y el tiempo hasta un 16 % en sentido inverso. La duración real del ciclo también incluye trabajo, pausas, espera de cuidados y transporte. Quedan fuera el riego, los pozos, la pesca y la hidratación.
+
+## 22. Generaciones · v0.3
+
+Este apartado actualiza la v0.2.1. El jugador proporciona vivienda, terreno y oportunidades de trabajo. Cada habitante elige sus amistades, su pareja y su proyecto familiar. Se puede consultar la historia, sin intervenir en esas decisiones.
+
+### Tiempo, aprendizaje y relaciones
+
+Un año de vida equivale a seis días simulados. Las estaciones y el calendario histórico siguen durando cuatro y dieciséis días respectivamente. La pausa detiene ambos relojes.
+
+| Edad | Vida cotidiana |
+| --- | --- |
+| 0–2 | Bebés junto al hogar y atención preferente a la despensa. |
+| 3–11 | Juego, paseos cortos y amistades. |
+| 12–17 | Mayor autonomía y observación del trabajo de los adultos. |
+| 18–64 | Acceso al empleo, búsqueda de alojamiento propio y posible formación de pareja. |
+| 65 en adelante | Conservación del oficio y transmisión de conocimientos. Más descanso y pérdida gradual de velocidad física. |
+
+Hasta cumplir doce años se consume un alimento al día. A partir de entonces se consumen dos. Los menores quedan fuera de los puestos y de las tareas productivas. La personalidad puede cambiar durante el desarrollo. La vejez termina de manera natural entre los 73 y los 92 años, según la semilla y el individuo.
+
+Cada persona recuerda por separado cómo le ha ido con otra. Las conversaciones, la convivencia, la coincidencia en un centro y el ocio compartido pueden reforzar una amistad o crear fricciones. Influyen el carácter, el esfuerzo reciente y el tiempo sin contacto. La compañía elegida depende de esas experiencias. Los recuerdos afectan al ánimo, que se atenúa con el tiempo.
+
+Para formar pareja se requieren dos adultos libres, al menos cinco encuentros, seis días de trato, afinidad mutua de 44 y compatibilidad de 0,52. Se excluyen parientes con antepasados comunes y responsables directos. El duelo reciente aplaza la decisión. Cumplir las condiciones permite un intento diario con probabilidad base del 32 %.
+
+### Familias y vivienda
+
+Una cabaña cuesta 18 de madera y 4 de piedra. Hay dos plazas de adulto y dos para menores. La inmigración aprovecha únicamente las plazas adultas libres de viviendas sin sobreocupación. Primero se busca sitio en la vivienda de la pareja, después una cabaña vacía y finalmente un intercambio seguro de compañeros. Sin solución se pospone la convivencia.
+
+Con cuatro días de hogar estable, bienestar mínimo de 68, edades de 20 a 45, afinidad mutua superior a 50, comida para 1,5 días y capacidad familiar se puede iniciar una gestación. La probabilidad diaria parte del 17 % y varía con la relación y la personalidad. Se reserva una plaza durante 4,5 días. El siguiente intento espera entre dos y tres años de vida tras el nacimiento. Si desaparece la vivienda se espera un nuevo alojamiento antes de completar el nacimiento.
+
+Al cumplir 18 años se conserva la identidad, los vínculos y lo aprendido. Si faltan plazas independientes se permanece junto a la familia. La sobreocupación resta seis puntos de bienestar. Tras un fallecimiento se libera el puesto y se conservan las cargas en el mapa. Los menores permanecen con el progenitor superviviente o buscan un adulto responsable, con preferencia familiar. La crónica conserva los acontecimientos y el árbol familiar permite visitar a personas fallecidas.
+
+### Oficios y paisaje
+
+Los especialistas trabajan al doble de la velocidad básica al empezar y progresan hasta el triple. El bono general por experiencia se aplica solo al trabajo no especializado. Se conservan las habilidades al cambiar de oficio. La tala requiere 50 unidades de trabajo y la preparación otras 14. Un árbol adulto proporciona cuatro maderas. La reforestación se suspende hasta desarrollar la silvicultura. Los árboles plantados en versiones anteriores siguen madurando y los talados no reaparecen.
+
+El puesto de cantera ocupa 2 × 1, cuesta ocho maderas y dos piedras y admite dos canteros. Su única zona permite extraer las rocas del mapa según la demanda. Sin zona de cantera se mantiene la búsqueda inicial de piedra. Las órdenes explícitas siguen disponibles.
+
+Cada granja admite tres agricultores y trabaja una única zona rectangular de hasta 16 × 16. Al redibujar se conservan las casillas comunes. Fuera del nuevo límite se pierde lo sembrado y se recupera lo ya recogido. Cada casilla se prepara, siembra, cuida y cosecha por separado. El crecimiento base se multiplica por 1,5 y alcanza 63 horas con fertilidad 50. Se mantienen los ajustes de tiempo de hasta el 16 % y de rendimiento de hasta el 23 %. Un agricultor puede combinar cosechas cercanas en su mochila de cinco unidades. Con menos de dos días de comida se permite ayuda de trabajadores generales.

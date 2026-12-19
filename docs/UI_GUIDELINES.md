@@ -136,3 +136,9 @@ Mantener en reserva separa las existencias de la cifra editable. La ayuda sobre 
 - Reservar una altura estable para actividad y destino. Usar nombres visibles, iconos con ayuda, cifras y desplegables. Los identificadores internos y las coordenadas quedan fuera de la ficha.
 - El lápiz permite nombrar edificios y planos. Usar el nombre predeterminado como referencia estable. En los puestos, ordenar por habilidad relevante e indicar el otro centro cuando corresponda.
 - Las zonas se gestionan desde su aserradero o granja. Mostrar fertilidad, media y producción prevista durante la selección agrícola. Mantener el acceso manual a la capa junto a los controles de cámara.
+
+## Generaciones · v0.3
+
+- Mostrar en la cabecera total de vivos, adultos alojados frente a capacidad adulta y menores. En Población filtrar por etapa, con edad, profesión y bienestar. En la vivienda separar plazas de menores, reservas y sobreocupación.
+- Vincular residentes, participantes de la crónica y familiares a sus fichas. En el árbol, los familiares cambian el foco y el nombre central abre la ficha. Identificar con † y cursiva a los fallecidos. Las relaciones y recuerdos son de consulta.
+- La granja resume el trabajo pendiente por fase y despliega el detalle de casillas. Redibujar conserva la intersección. El puesto de cantera gestiona su propia zona, puestos y producción. No ofrecer plantación forestal.

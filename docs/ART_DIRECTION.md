@@ -104,3 +104,9 @@ Se ve la tierra removida, después el brote y finalmente las dos tallas del árb
 La cabaña conserva el perfil bajo y la paja del antiguo refugio. La granja es estrecha y se reconoce por el cereal en la entrada. Los surcos y las plantas ocupan la superficie delimitada. El almacén apila troncos, piedras y sacos según el contenido real, de abajo arriba. El cartel del tejado indica los filtros incluso durante la obra. Los símbolos se ocultan a gran distancia. Un pequeño martillo ocre distingue la retirada para construir de las marcas de recolección.
 
 La capa de fertilidad usa cinco tonos semitransparentes de ocre a verde oscuro sobre suelo apto. Respetar la lectura de vegetación, riberas, personas y edificios. Reservar los contornos numerados para la gestión del centro seleccionado.
+
+## Generaciones · v0.3
+
+La granja conserva su huella y gana volumen visual con cubierta amplia, cestas y herramientas. Cada casilla refleja su propia siembra y madurez. El puesto de cantera se identifica por el tejadillo bajo, las piedras y el útil de mango largo. En el almacén, el tablero de madera sobre la cubierta lleva todos los iconos admitidos, incluso en los planos. El volumen apilado sigue el contenido real.
+
+Los bebés aparecen envueltos en una cesta. La estatura distingue infancia y adolescencia. Las canas y la postura identifican a los mayores. El color personal permanece a lo largo de las etapas.
