@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs"
 import { test } from "node:test"
 import { decode } from "../src/save"
 import { cropTime, effort, forecast } from "../src/sim/agriculture"
-import { day, empty, maturity, plans, routine, step, storeLimit } from "../src/sim/content"
+import { day, empty, maturity, plans, step, storeLimit } from "../src/sim/content"
 import { diagnose, siteProblem } from "../src/sim/diagnostics"
 import { assignHomes } from "../src/sim/economy"
 import { regrow, road } from "../src/sim/land"
@@ -163,11 +163,12 @@ test("Conversación recíproca guardable, sin afinidad hasta llegar y terminar",
   const resumed = new Game(decode(s))
   const [a, b] = resumed.s.people
   until(resumed, () => !!a.affinity[b.id], 25)
-  assert.equal(a.affinity[b.id], b.affinity[a.id])
+  assert.ok(b.contacts[a.id].times > 0)
+  assert.notEqual(a.affinity[b.id], b.affinity[a.id])
   assert.equal(Math.abs(a.x - b.x) + Math.abs(a.y - b.y), 1)
   assert.deepEqual(decode(resumed.s), resumed.s)
 })
-test("El fin de jornada conserva la cosecha, que solo rinde una vez tras reanudar", () => {
+test("Una interrupción conserva la cosecha, que solo rinde una vez tras reanudar", () => {
   const g = game(),
     s = g.s,
     p = s.people[0],
@@ -176,13 +177,13 @@ test("El fin de jornada conserva la cosecha, que solo rinde una vez tras reanuda
   assert.equal(center.id, b.farm)
   b.crop = "ripe"
   b.growth = cropTime(b)
-  s.clock = ((routine.end + shift(p, "work", "free") - 8) * day) / 24 - 6
   const initial = p.skills.farm
-  until(g, () => b.fieldWork > 2, 5)
+  until(g, () => b.fieldWork > 0.2)
   assert.equal(p.job?.duration, effort(b))
-  assert.equal(s.harvested, 0)
-  until(g, () => p.job?.action !== "reap", 10)
-  assert.ok(b.fieldWork > 2 && b.fieldWork < effort(b))
+  p.energy = 1
+  p.job = null
+  g.tick()
+  assert.ok(b.fieldWork > 0 && b.fieldWork < effort(b))
   const resumed = new Game(decode(s)),
     field = resumed.s.plots[0]
   until(resumed, () => resumed.s.harvested === forecast(b))
@@ -192,7 +193,7 @@ test("El fin de jornada conserva la cosecha, que solo rinde una vez tras reanuda
   assert.equal(resumed.s.harvested, forecast(b))
   assert.equal(reserve(resumed.s).food + resumed.s.eaten, 20 + forecast(b))
 })
-test("Reforestar requiere trabajo y suelo libre. Solo se tala automáticamente tras tres años", () => {
+test("La reforestación está desactivada y se conservan árboles previos. Solo se tala automáticamente tras tres años", () => {
   const g = game(),
     s = g.s,
     t = { x: 1, y: 0 }
@@ -200,13 +201,9 @@ test("Reforestar requiere trabajo y suelo libre. Solo se tala automáticamente t
   assert.ok(!g.zone(tree, tree, m.id, 0, true))
   road(g.world, { x: 2, y: 0 }, false)
   assert.ok(!g.zone({ x: 2, y: 0 }, { x: 2, y: 0 }, m.id, 0, true))
-  assert.ok(g.zone(t, t, m.id, 0, true))
-  assert.equal(g.world.stage(t), "plant")
-  assert.equal(g.placement("fire", t), "occupied")
-  until(g, () => s.plants[key(t)].work > 0)
+  assert.ok(!g.zone(t, t, m.id, 0, true))
+  s.plants[key(t)] = { ...t, id: s.next++, work: 12, zone: 0, planted: 0 }
   const h = new Game(decode(s))
-  until(h, () => h.world.stage(t) === "seedling")
-  assert.equal(h.world.item(t), undefined)
   const start = h.s.clock
   h.s.clock = start + maturity * 0.2
   assert.equal(h.world.stage(t), "shoot")
@@ -228,7 +225,7 @@ test("Reforestar requiere trabajo y suelo libre. Solo se tala automáticamente t
 test("Formato 3 conserva oficios y cargas, elimina prioridades y deja la tala permanente", () => {
   const raw = JSON.parse(readFileSync("tests/fixtures/v0.1.2.json", "utf8"))
   const s = decode(raw)
-  assert.equal(s.version, 5)
+  assert.equal(s.version, 6)
   assert.deepEqual(
     s.people.map((p) => [
       p.bag,

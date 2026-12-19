@@ -1,8 +1,10 @@
 import { day, step } from "./content"
+import { adult, stage } from "./history"
 import { phase, relaxing } from "./life"
 import { dist, type Job, key, type Person, type Pos, round } from "./model"
 import { open, perimeter, route, steps } from "./navigation"
 import { hash } from "./noise"
+import { encounter, preference } from "./relationships"
 import type { World } from "./world"
 
 export function socialPath(world: World, p: Person, to: Pos, { w, h } = { w: 1, h: 1 }) {
@@ -32,10 +34,13 @@ function join(p: Person, other: Person, path: Pos[], duration: number): Job {
 }
 export function socialize(world: World, p: Person) {
   const s = world.state
-  for (const q of s.people) {
+  for (const q of [...s.people].sort((a, b) => preference(p, b) - preference(p, a))) {
     if (
       q === p ||
-      phase(q, s.clock, s.hours) === "work" ||
+      stage(q) === "baby" ||
+      (p.affinity[q.id] ?? 0) < -12 ||
+      (q.affinity[p.id] ?? 0) < -12 ||
+      (adult(q) && phase(q, s.clock, s.hours) === "work") ||
       phase(q, s.clock + 10, s.hours) === "sleep" ||
       q.rest ||
       !q.job ||
@@ -77,8 +82,7 @@ export function converse(world: World, p: Person, j: Job) {
   j.progress += step
   q.job.progress = j.progress
   if (j.progress >= j.duration) {
-    p.affinity[q.id] = (p.affinity[q.id] ?? 0) + j.duration
-    q.affinity[p.id] = (q.affinity[p.id] ?? 0) + j.duration
+    encounter(s, p, q, 8)
     p.job = q.job = null
     p.idle = q.idle = 1
   }
@@ -86,7 +90,7 @@ export function converse(world: World, p: Person, j: Job) {
 export function destination(world: World, p: Person, water: boolean) {
   const s = world.state,
     base = s.sites.find((b) => b.id === p.home) ?? { x: 0, y: 0 }
-  const radius = water ? 14 : 3 + Math.floor(p.traits.curiosity * 4)
+  const radius = stage(p) === "child" ? 3 : water ? 14 : 3 + Math.floor(p.traits.curiosity * 4)
   const angle = hash(p.id, Math.floor(s.clock), world.seed) * Math.PI * 2
   let best: Pos | undefined,
     min = Infinity
@@ -126,7 +130,7 @@ export function freeTime(
   const r = hash(p.id, Math.floor(s.clock * 10), world.seed)
   const span = phaseNow === "work" ? 4 : phaseNow === "morning" || phaseNow === "lunch" ? 6 : 11 + 8 * r
   if (
-    phaseNow !== "work" &&
+    (phaseNow !== "work" || !adult(p)) &&
     phase(p, s.clock + 10, s.hours) !== "sleep" &&
     r < 0.18 + p.traits.social * 0.68 &&
     socialize(world, p)
@@ -136,6 +140,7 @@ export function freeTime(
   if (fire && r < 0.2 + p.traits.social * 0.4 && take("visit", fire, fire.id, span)) return
   if (h && (r > 0.62 + p.traits.curiosity * 0.22 || p.energy < 42) && take("homeTime", h, h.id, span)) return
   const water =
+    stage(p) !== "child" &&
     phaseNow === "evening" &&
     r < 0.15 + p.traits.curiosity * 0.48 &&
     phase(p, s.clock + day / 9, s.hours) === "evening"

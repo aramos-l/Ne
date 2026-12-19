@@ -6,38 +6,12 @@ import { box, type Ctx, dice, line, oval, shape, tile } from "./brush"
 
 export function indicators(c: Ctx, b: Site, x: number, y: number) {
   const accepted = goods.filter((g) => !b.refused.includes(g))
-  const w = accepted.length === 2 ? 44 : 24
+  const w = Math.max(24, accepted.length * 20 + 4)
   for (const sign of [-1, 1]) line(c, "#734a2c", 2, x + sign * (w / 2 - 3), y - 17, x + sign * (w / 2 - 3), y)
   box(c, "#774828", x - w / 2 - 4, y - 11, w + 8, 26, 4)
   box(c, "#e1ac68", x - w / 2 - 3, y - 12, w + 6, 24, 4)
   box(c, "#3d5845", x - w / 2 - 1, y - 10, w + 2, 20, 3)
-  if (accepted.length === 3) {
-    line(
-      c,
-      "#ffeab0",
-      2,
-      x - 7,
-      y - 3,
-      x,
-      y - 7,
-      x + 7,
-      y - 3,
-      x + 7,
-      y + 5,
-      x,
-      y + 8,
-      x - 7,
-      y + 5,
-      x - 7,
-      y - 3,
-      x,
-      y + 1,
-      x + 7,
-      y - 3,
-    )
-    line(c, "#ffeab0", 2, x, y + 1, x, y + 7)
-    return
-  }
+  for (const sign of [-1, 1]) oval(c, "#efcc86", x + (sign * w) / 2, y, 1.4, 1.4)
   if (!accepted.length) line(c, "#ffbe95", 2, x - 4, y, x + 4, y)
   accepted.forEach((g, i) => {
     const u = x + (i - (accepted.length - 1) / 2) * 20

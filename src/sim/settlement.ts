@@ -1,9 +1,9 @@
-import { arable, cultivate, finishField, grow, plotAt, survey, tiles } from "./agriculture"
+import { cultivate, finishField, grow, plotAt, survey, tiles } from "./agriculture"
 import {
-  beds,
   berryDays,
   capacity,
   centers,
+  generations as cfg,
   counters,
   dailyFood,
   day,
@@ -12,9 +12,7 @@ import {
   forest,
   goods,
   harvest,
-  names,
   plans,
-  plantTime,
   roadSpeed,
   roadTime,
   sawTime,
@@ -32,9 +30,12 @@ import {
   salvage,
   warehouse,
 } from "./economy"
+import { advanceSociety } from "./generations"
+import { adult, portions, record, stage } from "./history"
+import { occupancy } from "./households"
 import { regrow } from "./land"
 import { converse, freeTime, socialPath } from "./leisure"
-import { hour, phase, practice, profile, relaxing, skill, wakeDelay, workOrder } from "./life"
+import { hour, phase, practice, relaxing, skill, wakeDelay, workOrder } from "./life"
 import {
   dist,
   type Good,
@@ -66,36 +67,17 @@ import {
   target,
   workers,
 } from "./production"
-import { hash, seedOf, World } from "./world"
+import { createResident, newPerson } from "./resident"
+import { hash, World } from "./world"
 
 export { reserve }
 
-function newPerson(id: number, seed: string, p: Pos): Person {
-  const look = (Math.abs(seedOf(seed)) + id * 5) % names.length
-  return {
-    ...p,
-    id,
-    name: names[look],
-    look,
-    age: 21 + look,
-    ...profile(seed, id),
-    job: null,
-    bag: empty(),
-    hunger: 10,
-    energy: 95,
-    home: 0,
-    raw: 0,
-    workplace: 0,
-
-    indoors: false,
-    rest: 0,
-    idle: 0,
-  }
-}
 export function fresh(seed: string): State {
   const founder = newPerson(1, seed, { x: 0, y: 0 })
   return {
-    version: 5,
+    version: 6,
+    families: [],
+    departed: [],
     hours: defaultHours(),
     plots: [],
     counters: counters(),
@@ -118,7 +100,7 @@ export function fresh(seed: string): State {
     sites: [],
     cleared: {},
     welcome: 0,
-    events: [{ clock: 0, key: "found", detail: founder.name }],
+    events: [{ clock: 0, key: "found", detail: founder.name, actors: [founder.id] }],
   }
 }
 export { hour }
@@ -137,7 +119,6 @@ export class Game {
   }
   private log(key: State["events"][number]["key"], detail: string) {
     this.s.events.unshift({ clock: this.s.clock, key, detail })
-    if (this.s.events.length > 40) this.s.events.pop()
   }
   paintHour(n: number, period: State["hours"][number]) {
     if (this.s.hours[n] !== period) this.setHours(this.s.hours.map((k, i) => (i === n ? period : k)))
@@ -161,35 +142,42 @@ export class Game {
   plot(a: Pos, end: Pos, farm: number, id = 0) {
     const s = this.s,
       b = s.sites.find((t) => t.id === farm && t.kind === "field" && t.finished && t.demolition === null)
-    if (!b || (id && !s.plots.some((t) => t.id === id && t.farm === farm))) return
-    const area = survey(this.world, a, end, id)
-    if (!area || !route(this.world, b, area, 1, 1, true)) return
-    const previous = s.plots.find((t) => t.id === id)
+    if (!b) return
+    const existing = s.plots.filter((t) => t.farm === farm)
+    if (existing.length ? !existing.some((t) => t.id === id) : id) return
+    const area = survey(this.world, a, end, farm)
     if (
-      previous &&
-      area.x === previous.x &&
-      area.y === previous.y &&
-      area.w === previous.w &&
-      area.h === previous.h
+      !area ||
+      !route(this.world, b, area, 1, 1, true) ||
+      s.plots.length - existing.length + area.w * area.h > 5000
     )
-      return previous
-    if (previous?.produce) return
-    if (id) this.removePlot(id)
-    const t: State["plots"][number] = {
-      ...area,
-      farm,
-      id: id || s.next++,
-      crop: "prepare",
-      fieldWork: 0,
-      growth: 0,
-      produce: 0,
-      cared: false,
-      legacy: false,
-    }
-    s.plots.push(t)
-    return t
+      return
+    const cells = [...tiles(area)]
+    const keep = new Set(cells.map(key))
+    for (const t of existing) if (!keep.has(key(t))) this.removeCell(t.id)
+    for (const t of cells)
+      if (!existing.some((q) => same(q, t)))
+        s.plots.push({
+          ...t,
+          farm,
+          id: s.next++,
+          w: 1,
+          h: 1,
+          fertility: this.world.fertility(t),
+          crop: "prepare",
+          fieldWork: 0,
+          growth: 0,
+          produce: 0,
+          cared: false,
+          legacy: false,
+        })
+    return s.plots.find((t) => t.farm === farm)
   }
   removePlot(id: number) {
+    const farm = this.s.plots.find((t) => t.id === id)?.farm
+    for (const t of this.s.plots) if (t.farm === farm) this.removeCell(t.id)
+  }
+  private removeCell(id: number) {
     const s = this.s,
       t = s.plots.find((a) => a.id === id)
     if (!t) return
@@ -197,55 +185,20 @@ export class Game {
     if (t.produce) s.stores.push({ id: s.next++, x: t.x, y: t.y, stock: { ...empty(), food: t.produce } })
     s.plots = s.plots.filter((a) => a !== t)
   }
-  private plant(p: Pos, zone: number) {
-    const s = this.s,
-      k = key(p)
-    if (
-      s.regrowth[k] ||
-      !arable(this.world, p) ||
-      s.people.some((a) => key(round(a)) === k || a.job?.route.some((t) => key(t) === k)) ||
-      this.placement("fire", p)
-    )
-      return false
-    s.plants[k] = { id: s.next++, x: p.x, y: p.y, planted: null, work: 0, zone }
-    this.blocked.clear()
-    return true
-  }
   zone(a: Pos, end: Pos, mill: number, id = 0, plant = false) {
-    const limit = plant ? forest.maxPlant : forest.maxCut
-    if (
-      Math.abs(end.x - a.x) >= limit ||
-      Math.abs(end.y - a.y) >= limit ||
-      !mills(this.s).some((b) => b.id === mill)
+    const b = this.s.sites.find(
+      (t) =>
+        t.id === mill && t.finished && t.demolition === null && (t.kind === "mill" || t.kind === "quarry"),
     )
-      return
-    const old = this.s.zones.find((t) => t.id === id)
-    if (id && (!old || old.mill !== mill || old.plant !== plant)) return
-    const z = { id: id || this.s.next++, x: a.x, y: a.y, end: { x: end.x, y: end.y }, mill, plant }
-    if (plant) {
-      const sites = new Set<string>()
-      for (let x = Math.min(a.x, end.x); x <= Math.max(a.x, end.x); x += forest.spacing)
-        for (let y = Math.min(a.y, end.y); y <= Math.max(a.y, end.y); y += forest.spacing) {
-          const p = { x, y }
-          if (this.s.plants[key(p)]?.zone === z.id || this.plant(p, z.id)) sites.add(key(p))
-        }
-      if (!sites.size) return
-      for (const t of Object.values(this.s.plants))
-        if (t.zone === z.id && !sites.has(key(t))) {
-          if (t.planted === null) this.cancel(t.id)
-          else t.zone = 0
-        }
-    } else if (old) this.removeZone(id)
-    if (old && plant) Object.assign(old, z)
-    else this.s.zones.push(z)
+    if (plant || !b || Math.max(Math.abs(end.x - a.x), Math.abs(end.y - a.y)) >= forest.maxCut) return
+    if (id && !this.s.zones.some((t) => t.id === id && t.mill === mill)) return
+    if (b.kind === "quarry" && this.s.zones.some((z) => z.mill === mill && z.id !== id)) return
+    if (id) this.removeZone(id)
+    const z = { id: id || this.s.next++, x: a.x, y: a.y, end: { x: end.x, y: end.y }, mill, plant: false }
+    this.s.zones.push(z)
     return z
   }
   removeZone(id: number) {
-    for (const t of Object.values(this.s.plants))
-      if (t.zone === id) {
-        if (t.planted === null) this.cancel(t.id)
-        else t.zone = 0
-      }
     this.s.zones = this.s.zones.filter((z) => z.id !== id)
     for (const o of this.s.orders) if (o.zone === id) this.cancel(o.id)
   }
@@ -342,7 +295,9 @@ export class Game {
       { w, h } = plans[b.kind]
     // All walkable neighbors must remain connected after blocking the footprint.
     const rim = perimeter(p, w, h)
-    const free = rim.filter((t) => open(this.world, t) && route(this.world, s.people[0], t, 1, 1, true, 500))
+    const free = rim.filter(
+      (t) => open(this.world, t) && route(this.world, s.people[0] ?? { x: 0, y: 0 }, t, 1, 1, true, 500),
+    )
     const preview = !s.sites.includes(b)
     if (preview) s.sites.push(b)
     const finished = b.finished
@@ -357,10 +312,12 @@ export class Game {
       ) &&
       free.every((t) => route(this.world, free[0], t, 1, 1, true, 500)) &&
       s.people.every((a) => inside(round(a), b) || route(this.world, a, b, w, h)) &&
-      s.stores.every((t) => s.sites.some((site) => same(site, t)) || route(this.world, s.people[0], t)) &&
+      s.stores.every(
+        (t) => s.sites.some((site) => same(site, t)) || route(this.world, s.people[0] ?? free[0], t),
+      ) &&
       s.sites.every((site) => {
         const size = plans[site.kind]
-        return route(this.world, s.people[0], site, size.w, size.h)
+        return route(this.world, s.people[0] ?? free[0], site, size.w, size.h)
       })
     b.finished = finished
     if (preview) s.sites.pop()
@@ -452,7 +409,7 @@ export class Game {
       for (const p of s.people) if (p.job?.action === "dismantle" && p.job.target === id) p.job = null
     } else {
       b.demolition = 0
-      if (b.kind === "mill" || b.kind === "field") {
+      if (b.kind === "mill" || b.kind === "field" || b.kind === "quarry") {
         for (const a of workers(s, id)) assign(s, a.id, 0)
         for (const z of s.zones) if (z.mill === id) this.removeZone(z.id)
       }
@@ -476,7 +433,7 @@ export class Game {
       if (t.farm === b.id) {
         stock.food += t.produce
         t.produce = 0
-        this.removePlot(t.id)
+        this.removeCell(t.id)
       }
     const store = s.stores.find((t) => same(t, b))
     if (store) for (const g of goods) store.stock[g] += stock[g]
@@ -513,7 +470,7 @@ export class Game {
           ? route(this.world, p, to)
           : action === "walk" && "kind" in to
             ? this.path(p, to)
-            : this.path(p, to, action === "walk" || action === "shore")
+            : this.path(p, to, action === "walk" || action === "play" || action === "shore")
     if (!path) return false
     p.job = { action, target, route: path, duration, progress: 0, source, item, amount }
     return true
@@ -574,6 +531,12 @@ export class Game {
     }
     for (const t of [...s.stores].sort(nearest(p))) {
       if (warehouse(this.s, t)) continue
+      if (
+        t.logs &&
+        !s.people.some((a) => a.job?.target === t.id) &&
+        this.take(p, "logs", t, t.id, 1, "wood", t.logs)
+      )
+        return true
       for (const g of goods) {
         if (!t.stock[g]) continue
         const space = this.storage(t, g).find((a) => a !== t)
@@ -587,7 +550,8 @@ export class Game {
   private collect(p: Person, item?: Good, mill?: Site) {
     const s = this.s
     const authorized = (id: number) =>
-      !id || s.zones.some((z) => z.id === id && (mill ? z.mill === mill.id : eligible(s, p, z.mill)))
+      (!id && !mill) ||
+      s.zones.some((z) => z.id === id && (mill ? z.mill === mill.id : eligible(s, p, z.mill)))
     const reserved = (id: number) => s.people.some((a) => a.job?.target === id)
     const candidates = s.orders.filter(
       (o) =>
@@ -614,6 +578,7 @@ export class Game {
       this.blocked.add(o.id)
     }
     if (!item || s.orders.length >= 5000 || !outlet(s, item)) return false
+    if (item === "food" && this.blocked.has(-1)) return false
     const deficit = demand(s, item)
     if (deficit <= 0) return false
     const building = item !== "food" && s.sites.some((b) => !b.finished && needs(b, item) > 0)
@@ -626,7 +591,7 @@ export class Game {
         const team = workers(s, Number(z.mill)).filter(
           (a) => a !== p && !a.rest && (!a.job || a.job.action === "walk"),
         )
-        if (team.length && deficit <= team.length * harvest.wood.amount) continue
+        if (team.length && deficit <= team.length * harvest[item].amount) continue
       }
       for (const t of rectangle(z, z.end)) {
         if (!taken.has(key(t)) && this.world.item(t) === item && (item !== "wood" || this.world.mature(t))) {
@@ -655,34 +620,18 @@ export class Game {
         )
       }
     }
-    return false
-  }
-  private seed(p: Person) {
-    const s = this.s
-    for (const t of Object.values(s.plants)
-      .filter(
-        (t) =>
-          t.planted === null &&
-          (!t.zone || s.zones.some((z) => z.id === t.zone && eligible(s, p, z.mill))) &&
-          !this.blocked.has(t.id),
-      )
-      .sort(nearest(p))) {
-      if (s.people.some((a) => a.job?.target === t.id)) continue
-      if (this.take(p, "plant", t, t.id, plantTime - t.work)) return true
-      this.blocked.add(t.id)
-    }
+    if (item === "food") this.blocked.add(-1)
     return false
   }
   private work(p: Person, trade: Trade) {
     const s = this.s
-    if (trade === "farm") return !!p.workplace && cultivate(this.world, p, space(s, "food"))
+    if (trade === "farm") return cultivate(this.world, p, space(s, "food"))
     if (trade === "gather") {
       // Satisfy outstanding site costs before cutting extra stock.
       const supplies = (g: Good) => g !== "food" && demand(s, g) > target(s, g)
       return (
         goods.some((g) => supplies(g) && this.collect(p, g)) ||
         this.collect(p) ||
-        this.seed(p) ||
         goods.some((g) => !supplies(g) && this.collect(p, g))
       )
     }
@@ -729,6 +678,7 @@ export class Game {
     const stores = s.stores.filter((t) => this.available(t, "food") > 0).sort(nearest(p))
     const reserved = s.people.filter((a) => a.job?.action === "eat" && a.job.target === home?.id).length
     const atHome = () => home && home.pantry > reserved && this.take(p, "eat", home, home.id, 4, "food", 1)
+    if (stage(p) === "baby" && home && atHome()) return true
     if (home && (!stores.length || dist(p, home) <= dist(p, stores[0]) + 6) && atHome()) return true
     for (const t of stores) if (this.take(p, "eat", t, t.id, 4, "food", 1, t.id)) return true
     if (atHome()) return true
@@ -760,7 +710,7 @@ export class Game {
     const trip = home ? dist(p, home) / speed : 0
     const now = this.s.clock
     return (
-      p.energy <= 15 + trip * 0.21 ||
+      p.energy <= 15 + Math.max(0, p.age - cfg.elder) * 0.6 + trip * 0.21 ||
       phase(p, now, this.s.hours) === "sleep" ||
       phase(p, now + Math.min(trip + 1, day / 8), this.s.hours) === "sleep"
     )
@@ -791,12 +741,42 @@ export class Game {
       return
     }
     const cargo = goods.find((g) => p.bag[g] > 0)
+    if (
+      cargo === "food" &&
+      p.bag.food < capacity &&
+      center?.kind === "field" &&
+      p.hunger < 62 &&
+      phase(p, s.clock, s.hours) === "work" &&
+      this.work(p, "farm")
+    )
+      return
     if (cargo) return this.transport(p, cargo)
     const when = phase(p, s.clock, s.hours)
     const mealTime = when === "morning" || when === "lunch" || (when === "evening" && hour(s.clock) >= 19)
     if (p.hunger >= (mealTime ? 39 : 62) && this.meal(p, home)) return
+    if (!adult(p)) {
+      if (stage(p) === "baby") {
+        if (home && this.take(p, "homeTime", home, home.id, 12)) return
+        p.idle = 5
+        return
+      }
+      if (
+        stage(p) === "teen" &&
+        when === "work" &&
+        hash(p.id, Math.floor(s.clock / 10), this.world.seed) < 0.58
+      ) {
+        const mentor = s.people.find(
+          (a) => adult(a) && a.job && !a.job.route.length && skill(a.job) && dist(p, a) < 7,
+        )
+        if (mentor && this.take(p, "observe", round(mentor), mentor.id, 5)) return
+      }
+      freeTime(this.world, p, (action, to, id, duration) =>
+        this.take(p, action === "walk" ? "play" : action, to, id, duration),
+      )
+      return
+    }
     if (home && (when !== "work" || home.pantry < dailyFood) && this.refill(p, home)) return
-    if (p.hunger >= 55 && reserve(s).food === 0 && this.collect(p, "food")) return
+    if (p.hunger >= 55 && reserve(s).food === 0 && (this.work(p, "farm") || this.collect(p, "food"))) return
     // Allow a short commute before the start of each shift.
     const commute = Math.min(5, 2 + p.traits.duty * 3)
     const starts = when !== "work" && phase(p, s.clock + commute, s.hours) === "work"
@@ -837,10 +817,18 @@ export class Game {
       }
       // With no generalist, rotate back to essential jobs between batches.
       const cover =
-        mill &&
-        s.people.every((a) => a.workplace) &&
+        s.people.every((a) => !adult(a) || a.workplace) &&
         p.lastWork.gather > Math.max(p.lastWork.farm, p.lastWork.build, p.lastWork.transport)
-      if (mill && !cover && !essential.includes("stone") && (this.collect(p, "wood", mill) || this.seed(p))) {
+      if (
+        center?.kind === "quarry" &&
+        !cover &&
+        !essential.includes("wood") &&
+        this.collect(p, "stone", center)
+      ) {
+        p.lastWork.gather = s.clock
+        return
+      }
+      if (mill && !cover && !essential.includes("stone") && this.collect(p, "wood", mill)) {
         p.lastWork.gather = s.clock
         return
       }
@@ -860,20 +848,14 @@ export class Game {
     p.job = null
 
     switch (j.action) {
-      case "plant": {
-        const t = Object.values(s.plants).find((a) => a.id === j.target)
-        if (t) {
-          t.planted = s.clock
-          t.work = plantTime
-        }
-        break
-      }
       case "collect": {
         const o = s.orders.find((t) => t.id === j.target)
         if (!o || this.world.item(o) !== g) return
         this.blocked.clear()
         const n = quantity(s, o, g)
         s.gathered[g] += n
+        const post = specialist(s, p)
+        if (post?.kind === "quarry" && g === "stone") post.produced += n
         if (s.plants[key(o)]) delete s.plants[key(o)]
         else s.cleared[key(o)] = g
         if (g === "food")
@@ -937,6 +919,20 @@ export class Game {
       case "dismantle":
         if (b && b.demolition !== null) this.dismantle(b)
         break
+      case "logs":
+        if (t?.logs) {
+          p.raw = t.logs
+          delete t.logs
+        }
+        break
+      case "observe": {
+        const mentor = s.people.find((a) => a.id === j.target)
+        if (mentor && dist(p, mentor) < 3) {
+          const k = mentor.job && skill(mentor.job)
+          if (k) p.skills[k] += Math.max(0, mentor.skills[k] - p.skills[k]) * 0.02
+        }
+        break
+      }
       case "recover":
       case "supply":
       case "fetch":
@@ -989,16 +985,16 @@ export class Game {
         p.idle = 2
         break
       case "arrive":
-        this.log("arrived", p.name)
+        record(s, "arrived", p)
         break
     }
     // A meal can also take the final unit from a recovery pile.
-    if (t && t.id !== 2 && goods.every((item) => !t.stock[item]) && !warehouse(s, t)) {
+    if (t && !t.logs && t.id !== 2 && goods.every((item) => !t.stock[item]) && !warehouse(s, t)) {
       s.stores = s.stores.filter((store) => store !== t)
     }
   }
   private advance(p: Person) {
-    const hunger = (step * dailyFood * 50) / day
+    const hunger = (step * portions(p) * 50) / day
     p.hunger = Math.min(100, p.hunger + Math.max(0, hunger - p.sated))
     p.sated = Math.max(0, p.sated - hunger)
     p.leisure = Math.max(0, p.leisure - step * 0.11)
@@ -1041,8 +1037,7 @@ export class Game {
         "prepare",
         "sow",
       ].includes(j.action)
-      const subsistence =
-        j.action === "collect" && j.item === "food" && p.hunger >= 55 && reserve(this.s).food === 0
+      const subsistence = j.item === "food" && p.hunger >= 55 && reserve(this.s).food === 0
       // A long approach need not be abandoned for a short lunch break.
       const commuting = j.route.length > 0 && phase(p, this.s.clock, this.s.hours) === "lunch"
       const breakTime = off && resumable && !subsistence && !commuting
@@ -1101,17 +1096,13 @@ export class Game {
         return
       }
     }
-    const amount = practice(p, j)
-    if (j.action === "plant") {
-      const t = Object.values(this.s.plants).find((t) => t.id === j.target)
-      if (t) t.work += amount
-    }
+    const boost = professionalSpeed(this.s, p, j)
+    const amount = practice(p, j, boost > 1) * boost
     if (["reap", "tend", "prepare", "sow"].includes(j.action)) {
       const b = this.s.plots.find((b) => b.id === j.target)
       if (b) b.fieldWork += amount
     }
-    const boost = professionalSpeed(this.s, p, j)
-    j.progress += amount * boost
+    j.progress += amount
     if (j.action === "road") {
       const r = Object.values(this.s.roads).find((t) => t.id === j.target)
       if (r) r.work += amount
@@ -1136,25 +1127,15 @@ export class Game {
     s.welcome += 1
     if (s.welcome < arrivalTime(s)) return
     const house = s.sites.find(
-      (b) =>
-        b.kind === "hut" &&
-        b.finished &&
-        b.demolition === null &&
-        s.people.filter((p) => p.home === b.id).length < beds,
+      (b) => b.kind === "hut" && b.finished && b.demolition === null && occupancy(s, b).free > 0,
     )
     if (!house) return
     for (let r = 12; r >= 4; r--)
       for (const dir of steps) {
         const point = { x: house.x + dir.x * r, y: house.y + dir.y * r }
         if (!open(this.world, point)) continue
-        const p = newPerson(s.next, s.seed, point)
+        const p = createResident(s, point)
         if (this.take(p, "arrive", house, 0, 1)) {
-          for (let k = 0; k < names.length; k++) {
-            if (!s.people.some((a) => a.name === names[p.look])) break
-            p.look = (p.look + 1) % names.length
-          }
-          p.name = names[p.look]
-          if (s.people.some((a) => a.name === p.name)) p.name += ` ${p.id}`
           s.next++
           s.people.push(p)
           assignHomes(s)
@@ -1172,6 +1153,7 @@ export class Game {
       this.blocked.clear()
     for (const p of s.people) this.advance(p)
     if (Math.round(s.clock / step) % 10 === 0) {
+      advanceSociety(this.world)
       this.invite()
       const depot = s.stores.find((t) => t.id === 2)
       if (
@@ -1184,7 +1166,10 @@ export class Game {
       )
         s.stores = s.stores.filter((t) => t !== depot)
     }
-    if (Math.round(s.clock / step) % 100 === 0) regrow(this.world)
+    if (Math.round(s.clock / step) % 100 === 0) {
+      regrow(this.world)
+      this.blocked.delete(-1)
+    }
   }
 }
 export class Timer {

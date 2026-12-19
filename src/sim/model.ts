@@ -43,6 +43,9 @@ const building = target.extend({
 const job = z.object({
   action: z.enum([
     "collect",
+    "logs",
+    "play",
+    "observe",
     "plant",
     "chat",
     "shore",
@@ -79,7 +82,14 @@ const job = z.object({
 })
 const unit = z.number().min(0).max(1)
 const attributes = z.object({ industry: unit, social: unit, curiosity: unit, duty: unit, vigor: unit })
-const experience = z.object({ wood: unit, gather: unit, build: unit, farm: unit, transport: unit })
+const experience = z.object({
+  wood: unit,
+  stone: unit.default(0),
+  gather: unit,
+  build: unit,
+  farm: unit,
+  transport: unit,
+})
 const person = z.object({
   id: count,
   name: z.string().min(1).max(32),
@@ -87,7 +97,26 @@ const person = z.object({
   age: count.max(120),
   traits: attributes,
   skills: experience,
-  affinity: z.record(z.string(), number).default({}),
+  affinity: z.record(z.string(), z.number().min(-100).max(1e12)).default({}),
+  contacts: z.record(z.string(), z.object({ since: number, last: number, times: count })).default({}),
+  memories: z
+    .array(
+      z.object({
+        clock: number,
+        other: count,
+        kind: z.enum(["joy", "clash", "pair", "birth", "loss", "home", "learn", "adult"]),
+      }),
+    )
+    .max(8)
+    .default([]),
+  parents: z.array(count).max(2).default([]),
+  guardian: count.default(0),
+  partner: count.default(0),
+  family: count.default(0),
+  progressAge: number.default(0),
+  independent: z.boolean().default(false),
+  crowded: z.boolean().default(false),
+  mood: z.number().min(-20).max(20).default(0),
   leisure: number.max(100).default(50),
   strain: number.max(100).default(0),
   sated: number.max(50).default(0),
@@ -110,9 +139,27 @@ const person = z.object({
   idle: number,
 })
 export const schema = z.object({
-  version: z.literal(5),
+  version: z.literal(6),
+  departed: z.array(person.extend({ died: number })),
+  families: z.array(
+    z.object({
+      id: count,
+      adults: z.array(count).max(2),
+      since: number,
+      settled: number.nullable(),
+      due: number.nullable(),
+      next: number,
+    }),
+  ),
   hours: z.array(z.enum(periods)).length(24),
-  counters: z.object({ hut: count, field: count, mill: count, store: count, fire: count }),
+  counters: z.object({
+    hut: count,
+    field: count,
+    mill: count,
+    quarry: count.default(0),
+    store: count,
+    fire: count,
+  }),
   plots: z.array(plot).max(5000),
   generator: z.union([z.literal(1), z.literal(2), z.literal(3)]),
   harvested: count.default(0),
@@ -121,7 +168,7 @@ export const schema = z.object({
   clock: number,
   next: count,
   speed: z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(5), z.literal(10)]),
-  people: z.array(person).min(1),
+  people: z.array(person),
   goals: inventory.default({ wood: 0, stone: 0, food: 0 }),
   zones: z.array(target.extend({ end: tile, mill: count, plant: z.boolean().default(false) })).default([]),
   roads: z
@@ -133,7 +180,7 @@ export const schema = z.object({
   regrowth: z.record(z.string(), number).default({}),
   gathered: inventory.default({ wood: 0, stone: 0, food: 0 }),
   sites: z.array(building).max(5000),
-  stores: z.array(target.extend({ stock: inventory })).max(5001),
+  stores: z.array(target.extend({ stock: inventory, logs: count.optional() })).max(5001),
   orders: z
     .array(
       target.extend({
@@ -146,21 +193,35 @@ export const schema = z.object({
     )
     .max(5000),
   cleared: z.record(z.string().regex(/^-?\d+,-?\d+$/), z.enum(goods)),
-  events: z
-    .array(
-      z.object({
-        clock: number,
-        key: z.enum(["found", "arrived", "built", "demolished"]),
-        detail: z.string().max(48),
-      }),
-    )
-    .max(40),
+  events: z.array(
+    z.object({
+      clock: number,
+      key: z.enum([
+        "found",
+        "arrived",
+        "built",
+        "demolished",
+        "couple",
+        "family",
+        "birth",
+        "adult",
+        "move",
+        "death",
+      ]),
+      detail: z.string().max(160),
+      actors: z.array(count).optional(),
+    }),
+  ),
   welcome: number,
 })
-export const legacySchema = schema.omit({ hours: true, plots: true, counters: true }).extend({
+export const previousSchema = schema
+  .omit({ families: true, departed: true })
+  .extend({ version: z.literal(5) })
+export const legacySchema = previousSchema.omit({ hours: true, plots: true, counters: true }).extend({
   version: z.literal(4),
   sites: z.array(building.omit({ name: true, serial: true }).extend(cultivation)).max(5000),
 })
+export type Family = State["families"][number]
 export type Plot = z.infer<typeof plot>
 export type State = z.infer<typeof schema>
 export type Person = z.infer<typeof person>

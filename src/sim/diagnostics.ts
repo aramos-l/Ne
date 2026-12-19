@@ -1,6 +1,7 @@
 import { forecast } from "./agriculture"
 import { capacity, goods, harvest, plans } from "./content"
 import { freeStock, reserve, room, warehouse } from "./economy"
+import { adult } from "./history"
 import { type Good, key, type Pos, type Site } from "./model"
 import { inside, reachable, route, steps } from "./navigation"
 import { demand, eligible, rectangle, space, supplyAreas, target, workers } from "./production"
@@ -53,7 +54,8 @@ export function siteProblem(world: World, b: Site): Problem | undefined {
     if (queue.length) return queue.some((o) => accessible(world, o)) ? "clearing" : "access"
     return
   }
-  if ((b.kind === "mill" || b.kind === "field") && !workers(s, b.id).length) return "staff"
+  if ((b.kind === "mill" || b.kind === "field" || b.kind === "quarry") && !workers(s, b.id).length)
+    return "staff"
   if (b.kind === "field") {
     const plots = s.plots.filter((t) => t.farm === b.id)
     if (!plots.length) return "plots"
@@ -120,7 +122,7 @@ export function diagnose(world: World, item: Good): Report {
   const ready = fields.filter((t) => t.crop === "ripe" || t.produce)
   const crop = ready.length > 0
   const growing = fields.some((b) => b.crop === "grow")
-  if (!s.people.length) return stopped("staff")
+  if (!s.people.some(adult)) return stopped("staff")
   for (const b of plansWaiting) {
     if (siteProblem(world, b) === "site") return stopped("site", b.id)
   }

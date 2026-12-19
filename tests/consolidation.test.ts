@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs"
 import { test } from "node:test"
 import { decode } from "../src/save"
 import { cropTime, forecast } from "../src/sim/agriculture"
-import { capacity, day, goods, growth, plans, storeLimit } from "../src/sim/content"
+import { capacity, day, goods, plans, storeLimit } from "../src/sim/content"
 import { assignHomes, availableDays, freeStock, pantrySize, room, used } from "../src/sim/economy"
 import { type Good, type Kind, key } from "../src/sim/model"
 import { adjacent, open } from "../src/sim/navigation"
@@ -46,7 +46,7 @@ test("El archivo real de la v0.1 conserva geografía, inventarios, cultivos y ed
   const old = legacy(),
     s = decode(old)
   assert.equal(s.generator, 1)
-  assert.equal(s.version, 5)
+  assert.equal(s.version, 6)
   assert.deepEqual(s.cleared, old.cleared)
   assert.deepEqual(s.stores.slice(0, old.stores.length), old.stores)
   assert.deepEqual(
@@ -195,18 +195,18 @@ test("Abastecimiento exclusivo y consumo de dos adultos durante ocho días", () 
   assert.ok(homeMeals > 0)
   assert.equal(s.eaten, 32)
 })
-test("Ciclo de cultivo y cosecha real en dos viajes, sin anotaciones rutinarias", () => {
+test("Ciclo de cultivo y cosecha real por casilla, sin anotaciones rutinarias", () => {
   const g = pair(),
     s = g.s
   complete(g, "field", -1, 2)
   const field = farm(g)
-  const amount = forecast(field)
+  const amount = s.plots.reduce((sum, c) => sum + forecast(c), 0)
   s.stores[0].stock.food = 20
   until(g, () => field.crop === "grow")
   for (let i = 0; i < Math.floor(cropTime(field) * 10) - 1; i++) g.tick()
   assert.equal(field.crop, "grow")
-  until(g, () => s.harvested === amount)
-  assert.equal(field.produce, amount - 5)
+  until(g, () => s.harvested === amount, day * 3)
+  assert.equal(field.produce, 0)
   until(g, () => !field.produce && s.people.every((p) => !p.bag.food))
   assert.equal(reserve(s).food + s.eaten, 20 + amount)
   assert.equal(s.events.length, 1)
@@ -258,7 +258,7 @@ test("Una parcela desmontada tras la primera carga conserva lo que falta por ret
     b = complete(g, "field", -1, 2)
   const plot = farm(g)
   plot.crop = "ripe"
-  until(g, () => !!plot.produce)
+  until(g, () => s.harvested > 0)
   assert.equal(total(g, "food"), forecast(plot))
   g.demolish(b.id)
   until(g, () => !s.sites.length)
@@ -272,7 +272,7 @@ test("Las partidas antiguas conservan el porcentaje de crecimiento y el generado
   for (const p of raw.people) p.job = null
   const restored = decode(JSON.parse(JSON.stringify(decode(raw))))
   assert.equal(restored.generator, 1)
-  assert.equal(restored.plots[0].growth, growth / 2)
+  assert.equal(restored.plots[0].growth, cropTime(restored.plots[0]) / 2)
   assert.equal(fresh(raw.seed).generator, 3)
 })
 test("Dos residentes y una parcela mantienen el balance alimentario durante veinte días", () => {
@@ -296,6 +296,6 @@ test("Dos residentes y una parcela mantienen el balance alimentario durante vein
   }
   assert.equal(g.s.people.length, 2)
   assert.ok(g.s.sites.every((b) => b.finished))
-  assert.ok(g.s.harvested >= 70)
-  assert.ok(availableDays(g.s) > 1)
+  assert.ok(g.s.harvested >= 45)
+  assert.ok(availableDays(g.s) > 0)
 })

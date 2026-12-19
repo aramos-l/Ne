@@ -1,5 +1,6 @@
 import { cropTime, effort } from "../sim/agriculture"
 import { plans } from "../sim/content"
+import { stage } from "../sim/history"
 import type { Person, Plot, Site, Stock } from "../sim/model"
 import { box, type Ctx, light, line, oval, shade, shape, stamp, tile } from "./brush"
 import { canopy, contents, shed, shelter } from "./shelters"
@@ -53,7 +54,7 @@ export function drawPlot(c: Ctx, t: Plot) {
           )
       }
   }
-  fence(c, -w / 2 + 4, -h + 4, Math.floor((w - 8) / 26))
+  if (t.w > 1) fence(c, -w / 2 + 4, -h + 4, Math.floor((w - 8) / 26))
   if (t.produce)
     for (let i = 0; i < Math.min(7, Math.ceil(t.produce / 5)); i++)
       oval(c, "#f4cd83", -w / 2 + 12 + (i % 3) * 13, -9 - Math.floor(i / 3) * 14, 7, 10)
@@ -125,7 +126,12 @@ export function building(c: Ctx, b: Site, t: number, dark: number, stock?: Stock
     }
     smoke(c, 0, -24, t)
   } else if (b.kind === "field") {
-    // A small woven seed store, a lean-to and a tied sheaf.
+    c.scale(1.17, 1.12)
+    shade(c, 37, 13)
+    for (const x of [-25, 24]) {
+      line(c, "#785036", 5, x, -2, x, -70)
+      line(c, "#c18a51", 2, x, -4, x, -70)
+    }
     shade(c, 32, 12)
     box(c, "#775336", -23, -65, 46, 61, 6)
     for (let i = 0; i < 9; i++) line(c, "#bc8b50", 3, -21, -9 - i * 6, 20, -11 - i * 6)
@@ -150,6 +156,28 @@ export function building(c: Ctx, b: Site, t: number, dark: number, stock?: Stock
     for (let i = 0; i < 5; i++) line(c, "#71482b", 1.5, -19 + i * 3, -51, -20 + i * 3, -46)
     oval(c, "#edc586", -9, -7, 8, 7)
     oval(c, "#b58c4a", -9, -11, 8, 3)
+    for (let i = 0; i < 2; i++) {
+      const x = -21 - i * 6,
+        y = -8 + i * 7
+      oval(c, "#81502e", x, y, 9, 7)
+      for (let j = 0; j < 3; j++) oval(c, "#db9d55", x, y - j * 2, 8, 4)
+      oval(c, "#f8ce6d", x, y - 6, 7, 3)
+    }
+  } else if (b.kind === "quarry") {
+    shade(c, 51, 13)
+    for (const x of [-40, 12]) line(c, "#865737", 7, x, -4, x, -54)
+    for (let i = 0; i < 10; i++) line(c, i % 2 ? "#bb7440" : "#cb8952", 6, -39 + 5 * i, -62, -48 + 7 * i, -39)
+    line(c, "#834d31", 4, -50, -38, 17, -38)
+    box(c, "#915837", -44, -14, 58, 8, 3)
+    for (let i = 0; i < 9; i++) {
+      const x = i < 6 ? -35 + (i % 3) * 17 : 21 + (i % 3) * 10,
+        y = i < 6 ? -16 - 11 * Math.floor(i / 3) : -5 - (i % 2) * 9
+      shape(c, "#828989", x - 10, y, x - 6, y - 11, x + 4, y - 13, x + 10, y - 2, x + 3, y + 1)
+      shape(c, "#c6c3af", x - 10, y, x - 6, y - 11, x + 4, y - 13, x + 1, y - 5)
+    }
+    line(c, "#71432c", 5, 15, -3, 34, -42)
+    line(c, "#4f5c5b", 7, 24, -48, 44, -37)
+    line(c, "#a3afac", 2, 23, -50, 44, -39)
   } else {
     if (b.kind === "mill") {
       stamp(c, "mill", sawmill)
@@ -167,11 +195,25 @@ export function building(c: Ctx, b: Site, t: number, dark: number, stock?: Stock
 }
 const colors = ["#c95c3d", "#398688", "#6370a0", "#ec9c38", "#975276", "#417555"]
 export function person(c: Ctx, p: Person, t: number) {
+  const life = stage(p)
+  if (life === "baby") {
+    shade(c, 12, 4)
+    oval(c, "#a76d49", 0, -6, 13, 7)
+    oval(c, "#fff1c1", 0, -10, 11, 8)
+    oval(c, "#f1bb84", 1, -17, 8, 7)
+    for (const i of [-1, 1]) oval(c, "#583929", 1 + i * 3, -17, 0.9, 1.3)
+    line(c, "#86ac8c", 3, -7, -12, 6, -6)
+    return
+  }
+  const scale = life === "child" ? 0.65 : life === "teen" ? 0.85 : life === "elder" ? 0.94 : 1
+  c.scale(scale, scale)
   const walking = !!p.job?.route.length,
     working =
       p.job &&
       !walking &&
-      !["chat", "shore", "homeTime", "walk", "visit", "return", "eat"].includes(p.job.action)
+      !["play", "observe", "chat", "shore", "homeTime", "walk", "visit", "return", "eat"].includes(
+        p.job.action,
+      )
   const swing = Math.sin(t * (walking ? 10 : 5)),
     rest = p.rest > 0
   shade(c, 16, 5)
@@ -184,7 +226,7 @@ export function person(c: Ctx, p: Person, t: number) {
   }
   if (working && ["plant", "tend", "reap", "sow"].includes(p.job?.action ?? "")) c.rotate(0.17 + 0.14 * swing)
   const shirt = colors[p.look % 6],
-    hair = ["#583929", "#8b4e29", "#b66432", "#4b3732"][p.look % 4]
+    hair = life === "elder" ? "#d1c7b1" : ["#583929", "#8b4e29", "#b66432", "#4b3732"][p.look % 4]
   const skin = ["#ffc58d", "#df9461", "#f6b27a", "#b97854"][Math.floor(p.look / 3)]
   const dir = p.job?.route[0]
   if (dir && dir.x < p.x) c.scale(-1, 1)
@@ -219,7 +261,8 @@ export function person(c: Ctx, p: Person, t: number) {
     oval(c, "#d87a59", 2 + i * 8, -29, 2.4, 1.3)
     oval(c, "#493528", 2 + i * 5.2, -32, 1.35, rest ? 0.45 : 2)
   }
-  if (p.look % 3 !== 1) {
+  if (life === "child" && p.job?.action === "play") oval(c, "#cf7044", 12, -8 - Math.abs(swing) * 5, 5, 5)
+  if (life === "adult" && p.look % 3 !== 1) {
     oval(c, "#bd7837", 0, -43, 18.5, 5)
     oval(c, "#f1b94e", 0, -45, 19, 5)
     box(c, "#ffcf6d", -11, -55, 22, 11, 6)

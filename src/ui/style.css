@@ -405,6 +405,8 @@ input {
   align-items: baseline;
 }
 .daily .row:first-child {
+  display: grid;
+  grid-template-columns: 90px 1fr;
   min-height: 38px;
 }
 
@@ -488,6 +490,60 @@ aside header h2 {
 .hours .meal,
 .brushes .meal {
   background: #f5d399;
+}
+#ageFilter {
+  width: 100%;
+  margin: 7px 0;
+}
+.relative {
+  padding: 3px 5px;
+  color: var(--green);
+  font-weight: 800;
+  min-height: 27px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.relative.past {
+  color: #80674d;
+  font-style: italic;
+}
+.lineage {
+  text-align: center;
+  display: grid;
+  gap: 16px;
+  margin-top: 12px;
+}
+.lineage section {
+  position: relative;
+  padding: 5px 2px;
+  background: #eee7ce85;
+  border-radius: 12px;
+}
+.lineage section + section:before {
+  content: "";
+  position: absolute;
+  top: -16px;
+  left: 50%;
+  height: 16px;
+  border-left: 2px solid #baab80;
+}
+.lineage .focus {
+  background: #dce7c8;
+}
+.lineage small {
+  display: block;
+}
+.lineage button {
+  background: #fffaf0;
+  margin: 3px;
+  padding: 4px 8px;
+  box-shadow: 0 2px #d2c49c;
+}
+.focus .relative {
+  font:
+    700 19px Fraunces,
+    serif;
 }
 #inventory button {
   padding: 5px 10px 5px 14px;

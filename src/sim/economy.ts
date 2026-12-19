@@ -1,12 +1,17 @@
-import { beds, dailyFood, goods, immigration, pantryDays, salvageRate, storeLimit } from "./content"
+import { beds, goods, immigration, pantryDays, salvageRate, storeLimit } from "./content"
+import { consumption, portions } from "./history"
+import { homes, occupancy, residents } from "./households"
+
+export { assignHomes, residents } from "./households"
+
 import { type Good, key, type Site, type State, type Stock } from "./model"
 
 export type Deposit = State["stores"][number]
 export const used = (stock: Stock) => stock.wood + stock.stone + stock.food
-export const residents = (s: State, b: Site) => s.people.filter((p) => p.home === b.id)
+
 // Keep space for food already present if a demolition is called off after a move.
 export const pantrySize = (s: State, b: Site) =>
-  Math.max(b.pantry, residents(s, b).length * dailyFood * pantryDays)
+  Math.max(b.pantry, residents(s, b).reduce((n, p) => n + portions(p), 0) * pantryDays)
 export const warehouse = (s: State, t: Deposit) =>
   s.sites.find((b) => b.kind === "store" && b.finished && key(b) === key(t))
 export const salvage = (b: Site) => ({
@@ -14,22 +19,6 @@ export const salvage = (b: Site) => ({
   stone: Math.floor(b.delivered.stone * salvageRate),
   food: 0,
 })
-export function assignHomes(s: State) {
-  const homes = s.sites.filter((b) => b.kind === "hut" && b.finished && b.demolition === null)
-  for (const p of s.people)
-    if (!homes.some((b) => b.id === p.home)) {
-      p.home = 0
-      p.indoors = false
-    }
-  for (const p of s.people)
-    if (!p.home) {
-      const house = homes.find((b) => residents(s, b).length < beds)
-      if (house) {
-        p.home = house.id
-        if (p.rest) p.rest = 0
-      }
-    }
-}
 export function reserve(s: State) {
   const total = { wood: 0, stone: 0, food: 0 }
   for (const store of s.stores) for (const g of goods) total[g] += store.stock[g]
@@ -41,7 +30,7 @@ export function reserve(s: State) {
   return total
 }
 export const availableDays = (s: State) =>
-  (reserve(s).food + s.people.reduce((sum, p) => sum + p.bag.food, 0)) / (dailyFood * s.people.length)
+  (reserve(s).food + s.people.reduce((sum, p) => sum + p.bag.food, 0)) / Math.max(1, consumption(s))
 export function freeStock(s: State, t: Deposit, item: Good) {
   let amount = t.stock[item]
   for (const { job } of s.people) if (job?.source === t.id && job.item === item) amount -= job.amount
@@ -59,7 +48,7 @@ export function room(s: State, t: Deposit, item: Good) {
 export const housing = (s: State) =>
   beds * s.sites.filter((b) => b.kind === "hut" && b.finished && b.demolition === null).length
 export function migration(s: State) {
-  if (housing(s) <= s.people.length) return "housing"
+  if (!homes(s).some((b) => occupancy(s, b).free)) return "housing"
   return s.people.some((p) => p.job?.action === "arrive") ? "arriving" : "welcome"
 }
 export const arrivalTime = (s: State) => (s.people.length === 1 ? immigration.first : immigration.interval)

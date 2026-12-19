@@ -10,7 +10,7 @@ import { drawRoad, indicators } from "./infrastructure"
 import { bush, stone, stump, tree } from "./nature"
 import { building, drawPlot, fence, person, pile } from "./village"
 
-export type Tool = "gather" | "crop" | "reforest" | "zone" | "road" | "erase" | Kind | null
+export type Tool = "gather" | "crop" | "zone" | "road" | "erase" | Kind | null
 export class View {
   x = 0
   y = 0
@@ -21,6 +21,7 @@ export class View {
   drag?: Pos
   selected?: Pos
   active = 0
+  ageFilter = "all"
   soil = false
   brush: Period = "work"
   get showSoil() {
@@ -107,7 +108,7 @@ export class View {
       for (let x = x0; x <= x1; x++)
         for (let y = y0; y <= y1; y++) {
           const point = { x, y }
-          if (!arable(world, point, this.zoneId)) continue
+          if (!arable(world, point, this.zoneId ? this.zoneMill : 0)) continue
           c.fillStyle = ["#b56b37", "#ebc445", "#aed05e", "#4caa50", "#146545"][
             Math.min(4, Math.floor(world.fertility(point) / 20))
           ]
@@ -240,7 +241,7 @@ export class View {
         if (plot.x + plot.w < x0 || plot.x > x1 || plot.y + plot.h < y0 || plot.y > y1) continue
         c.save()
         c.translate((plot.x + (plot.w - 1) / 2) * tile, (plot.y + plot.h - 0.5) * tile)
-        c.globalAlpha = plot.id === this.zoneId ? 0.33 : 1
+        c.globalAlpha = plot.farm === this.zoneMill && this.zoneId ? 0.33 : 1
         drawPlot(c, plot)
         c.restore()
       }
@@ -377,8 +378,26 @@ export class View {
         ...this.game.s.zones
           .filter((z) => z.mill === owner)
           .map((z) => ({ ...bounds(z, z.end), plant: z.plant })),
-        ...this.game.s.plots.filter((t) => t.farm === owner),
       ]
+      for (const t of this.game.s.plots)
+        if (t.farm === owner) {
+          c.fillStyle = "#effeb72b"
+          c.fillRect((t.x - 0.5) * tile, (t.y - 0.5) * tile, tile, tile)
+          c.strokeStyle = "#fff6c1"
+          c.lineWidth = 2
+          for (const [dx, dy] of [
+            [1, 0],
+            [-1, 0],
+            [0, 1],
+            [0, -1],
+          ])
+            if (plotAt(this.game.s, { x: t.x + dx, y: t.y + dy })?.farm !== owner) {
+              c.beginPath()
+              c.moveTo((t.x + (dx + dy) / 2) * tile, (t.y + (dy + dx) / 2) * tile)
+              c.lineTo((t.x + (dx - dy) / 2) * tile, (t.y + (dy - dx) / 2) * tile)
+              c.stroke()
+            }
+        }
       areas.forEach((a, i) => {
         rect(a.x, a.y, a.w, a.h)
         const x = a.x * tile,
@@ -395,14 +414,14 @@ export class View {
     if (tool === "road" || tool === "erase") {
       for (const p of segment(drag ?? hover, hover))
         oval(c, tool === "road" ? "#ffe298bb" : "#dd886aaa", p.x * tile, p.y * tile, 18, 17)
-    } else if (tool === "gather" || tool === "zone" || tool === "reforest" || tool === "crop") {
+    } else if (tool === "gather" || tool === "zone" || tool === "crop") {
       const start = drag ?? hover
       rect(
         Math.min(hover.x, start.x),
         Math.min(hover.y, start.y),
         Math.abs(hover.x - start.x) + 1,
         Math.abs(hover.y - start.y) + 1,
-        tool === "crop" && !survey(this.game.world, start, hover, this.zoneId),
+        tool === "crop" && !survey(this.game.world, start, hover, this.zoneId ? this.zoneMill : 0),
       )
     } else {
       const { w, h } = plans[tool]

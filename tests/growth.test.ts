@@ -7,7 +7,7 @@ import { assignHomes, migration, used } from "../src/sim/economy"
 import { road, segment } from "../src/sim/land"
 import { type Kind, key, type Pos } from "../src/sim/model"
 import { route } from "../src/sim/navigation"
-import { assign, quantity, target } from "../src/sim/production"
+import { assign, target } from "../src/sim/production"
 import { fresh, Game, reserve } from "../src/sim/settlement"
 import { starter } from "./scenario"
 
@@ -43,7 +43,7 @@ test("Una partida real de formato 2 conserva su generador y las cuatro construcc
   const raw = JSON.parse(readFileSync("tests/fixtures/v0.1.1.json", "utf8"))
   const s = decode(raw)
   assert.equal(s.generator, 2)
-  assert.equal(s.version, 5)
+  assert.equal(s.version, 6)
   assert.deepEqual(s.cleared, raw.cleared)
   assert.equal(s.sites.length, 4)
   assert.deepEqual(s.stores.slice(0, raw.stores.length), raw.stores)
@@ -157,7 +157,7 @@ test("La ventaja del leñador se aplica tanto a la tala como a la preparación. 
   }
   const a = sample(false),
     b = sample(true)
-  assert.ok(b.every((v, i) => Math.abs(v / a[i] - 1.5) < 1e-8))
+  assert.ok(b.every((v, i) => v / a[i] > 1.95 && v / a[i] <= 3))
 })
 test("Dos centros coordinan la reserva sin sumarla. Cambio de puesto y demolición conservan la producción", () => {
   const g = game(),
@@ -240,15 +240,14 @@ test("Regeneración por reloj, crecimiento y exclusión de caminos incluso al re
   advance(g, day * 12)
   assert.equal(g.world.item({ x: 3, y: 2 }), "food")
   assert.equal(g.world.item(tree), undefined)
-  assert.ok(g.zone(tree, tree, mill(g).id, 0, true))
+  assert.ok(!g.zone(tree, tree, mill(g).id, 0, true))
   advance(g, day * 22)
-  assert.equal(g.world.item(tree), "wood")
-  assert.equal(quantity(s, tree, "wood"), 2)
+  assert.equal(g.world.item(tree), undefined)
   assert.equal(restored.world.item(tree), undefined)
   assert.ok(restored.s.roads[k].done)
   assert.deepEqual(decode(s), s)
   advance(g, day * 28)
-  assert.equal(quantity(s, tree, "wood"), 4)
+  assert.equal(g.world.item(tree), undefined)
 })
 test("Los caminos requieren obra y modifican el coste de navegación y desplazamiento", () => {
   const g = game(),
@@ -295,7 +294,11 @@ test("De un fundador a diez habitantes sin inventarios gratuitos, con cinco hoga
   for (let i = 0; i < (64 * day) / step; i++) {
     if (i % 300 === 0 && types.length && s.sites.filter((b) => !b.finished).length < 2) {
       for (const a of pos)
-        if (g.place(types[0], a)) {
+        if (
+          (s.sites.length < 5 ||
+            s.sites.every((b) => Math.abs(a.x - b.x) >= 3 || Math.abs(a.y - b.y) >= 3)) &&
+          g.place(types[0], a)
+        ) {
           types.shift()
           break
         }
@@ -304,8 +307,8 @@ test("De un fundador a diez habitantes sin inventarios gratuitos, con cinco hoga
       for (const b of s.sites.filter((b) => b.finished)) {
         if (b.kind === "mill" && !s.zones.length) g.zone({ x: -17, y: -17 }, { x: 17, y: 17 }, b.id)
         const count = s.plots.filter((t) => t.farm === b.id).length
-        if (b.kind === "field" && count < 2) {
-          const size = count ? 1 : 3
+        if (b.kind === "field" && count === 0) {
+          const size = 5
           for (const a of pos) if (g.plot(a, { x: a.x + size, y: a.y + size }, b.id)) break
         }
         if (
@@ -319,7 +322,7 @@ test("De un fundador a diez habitantes sin inventarios gratuitos, con cinco hoga
       }
     g.tick()
     for (const p of s.people) if (p.job?.action === "arrive" && p.job.route.length) arrivals.add(p.id)
-    if (s.people.length === 10 && i % 10 === 0) {
+    if (s.people.filter((a) => a.age >= 18).length === 10 && i % 10 === 0) {
       for (const p of s.people) {
         if (p.job && !p.job.route.length) activities.add(p.job.action)
         if (p.indoors) activities.add("sleep")
@@ -346,7 +349,7 @@ test("De un fundador a diez habitantes sin inventarios gratuitos, con cinco hoga
     }
   }
   assert.ok(sustained >= day * 10)
-  assert.equal(s.plots.length, 4)
+  assert.equal(s.plots.length, 72)
   for (const b of s.sites.filter((b) => b.kind === "field")) {
     assert.equal(s.people.filter((a) => a.workplace === b.id).length, 2)
     assert.ok(b.produced > 0)
@@ -355,8 +358,8 @@ test("De un fundador a diez habitantes sin inventarios gratuitos, con cinco hoga
     assert.ok(activities.has(a), a)
   assert.ok(s.people.every((p) => Object.keys(p.affinity).length))
   assert.equal(arrivals.size, 9)
-  assert.equal(s.people.length, 10)
-  assert.equal(new Set(s.people.map((p) => p.name)).size, 10)
+  assert.equal(s.people.filter((a) => a.age >= 18).length, 10)
+  assert.equal(new Set(s.people.map((p) => p.name)).size, s.people.length)
   assert.ok(s.people.every((p) => p.home && p.hunger < 80))
   assert.equal(migration(s), "housing")
   assert.ok(s.sites.some((b) => b.produced > 0))

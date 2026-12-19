@@ -271,7 +271,7 @@ test("Fertilidad continua, reproducible y con ventaja de ribera en tiempo y rend
   assert.ok(cropTime(a) > cropTime(b) && forecast(a) < forecast(b))
   assert.equal(arable(g.world, { x: -4, y: -2 }), false)
 })
-test("Solo el personal asignado cultiva. Editar o eliminar conserva los alimentos ya cosechados", () => {
+test("Una sola zona por granja. Editar conserva las casillas comunes y retirar conserva la cosecha", () => {
   const g = game(),
     s = g.s,
     b = complete(g, "field", -1, 2)
@@ -279,16 +279,19 @@ test("Solo el personal asignado cultiva. Editar o eliminar conserva los alimento
   assert.ok(t)
   assert.equal(g.plot({ x: 2, y: 1 }, { x: 2, y: 2 }, b.id), undefined)
   assert.equal(g.place("fire", t), undefined)
+  s.stores[0].stock.food = 20
   run(g, 20)
   assert.equal(t.fieldWork, 0)
   assign(s, 1, b.id)
   const r = g.plot({ x: 0, y: 0 }, { x: 2, y: 2 }, b.id, t.id)
   assert.ok(r)
-  assert.equal(r.w * r.h, 9)
+  assert.equal(s.plots.length, 9)
+  assert.equal(t, r)
   for (let i = 0; i < 14000 && !s.harvested; i++) g.tick()
-  assert.ok(r.cared && r.produce > 0)
+  assert.ok(s.harvested > 0 && s.plots.some((c) => c.cared))
   const total = reserve(s).food
-  assert.equal(g.plot(r, { x: r.x + 1, y: r.y + 1 }, b.id, r.id), undefined)
+  assert.equal(g.plot(r, { x: r.x + 1, y: r.y + 1 }, b.id, r.id), r)
+  assert.equal(s.plots.length, 4)
   assert.deepEqual(decode(s), s)
   g.removePlot(r.id)
   assert.equal(s.plots.length, 0)
@@ -298,8 +301,8 @@ test("Solo el personal asignado cultiva. Editar o eliminar conserva los alimento
 test("El formato 4 conserva inventarios y trabajo agrícola y devuelve los antiguos costes excedentes", () => {
   const old = JSON.parse(readFileSync("tests/fixtures/v0.2.json", "utf8"))
   const s = decode(old)
-  assert.equal(s.plots.length, 5)
-  assert.equal(s.version, 5)
+  assert.equal(s.plots.length, 20)
+  assert.equal(s.version, 6)
   for (const item of ["wood", "stone"] as const) {
     const count = (state: typeof s) =>
       state.stores.reduce((n, t) => n + t.stock[item], 0) +
@@ -317,11 +320,9 @@ test("Un árbol plantado y maduro se puede despejar sin perder el plano al resta
     s = g.s,
     b = complete(g, "mill", -3, -2),
     tree = { x: 2, y: 0 }
-  const z = g.zone(tree, tree, b.id, 0, true)
-  assert.ok(z)
+  assert.ok(!g.zone(tree, tree, b.id, 0, true))
+  s.plants[key(tree)] = { ...tree, id: s.next++, zone: 0, work: 12, planted: 0 }
   s.stores[0].stock.food = 30
-  run(g, 45)
-  assert.ok(s.plants[key(tree)]?.planted)
   s.clock += maturity
   const fire = g.place("fire", tree)
   assert.ok(fire)
@@ -380,6 +381,7 @@ test("Dos granjas rechazan el solapamiento y la reasignación conserva el avance
     p = s.people[0],
     a = complete(g, "field", 2, 0),
     b = complete(g, "field", -3, -2)
+  s.stores[0].stock.food = 20
   const t = g.plot({ x: 0, y: 0 }, { x: 1, y: 1 }, a.id)
   assert.ok(t)
   assert.equal(g.plot({ x: 1, y: 1 }, { x: 2, y: 2 }, b.id), undefined)

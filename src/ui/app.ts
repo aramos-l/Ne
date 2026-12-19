@@ -1,10 +1,11 @@
 import { tile } from "../art/brush"
 import { type Tool, View } from "../art/view"
 import { decode, download, list, remove, type Slot, save, slotId, upload } from "../save"
-import { arable, forecast, plotAt, survey } from "../sim/agriculture"
+import { arable, plotAt, survey } from "../sim/agriculture"
 import { defaultHours, type Period } from "../sim/content"
 import { diagnose, reports } from "../sim/diagnostics"
 import { housing } from "../sim/economy"
+import { adult, personById } from "../sim/history"
 import { road, segment } from "../sim/land"
 import { type Good, key, type Pos, round, type State } from "../sim/model"
 import { inside } from "../sim/navigation"
@@ -80,6 +81,7 @@ export class App {
       const game = this.view.game,
         data = target.dataset,
         value = Number(target.value)
+      if (target.id === "ageFilter") this.view.ageFilter = target.value
       if (data.goal) game.goal(data.goal as Good, value, Number(data.mill))
       if (data.center)
         assign(game.s, Number(data.center), value, Number(target.selectedOptions[0].dataset.replace) || 0)
@@ -133,11 +135,7 @@ export class App {
       this.moved = false
       this.startCamera = { x: v.x, y: v.y }
       this.hover(e)
-      if (
-        v.tool &&
-        ["gather", "zone", "road", "erase", "reforest", "crop"].includes(v.tool) &&
-        e.button === 0
-      )
+      if (v.tool && ["gather", "zone", "road", "erase", "crop"].includes(v.tool) && e.button === 0)
         v.drag = v.hover
     }
     canvas.onpointermove = (e) => {
@@ -158,15 +156,14 @@ export class App {
       if (!this.down) return
       this.hover(e)
       const v = this.view
-      if (v.drag && v.hover && (v.tool === "zone" || v.tool === "reforest" || v.tool === "crop")) {
+      if (v.drag && v.hover && (v.tool === "zone" || v.tool === "crop")) {
         const owner = v.zoneMill
         const changing = v.tool === "crop" && v.zoneId
-        if (changing && v.game.s.plots.some((t) => t.id === v.zoneId && t.produce)) this.toast(es.pendingCrop)
-        else if (!changing || confirm(es.clearPlot)) {
+        if (!changing || confirm(es.clearPlot)) {
           const result =
             v.tool === "crop"
               ? v.game.plot(v.drag, v.hover, owner, v.zoneId)
-              : v.game.zone(v.drag, v.hover, owner, v.zoneId, v.tool === "reforest")
+              : v.game.zone(v.drag, v.hover, owner, v.zoneId)
           if (result) {
             this.clear()
             v.active = owner
@@ -201,7 +198,6 @@ export class App {
     v.hover = next
     v.reason =
       v.tool &&
-      v.tool !== "reforest" &&
       v.tool !== "crop" &&
       v.tool !== "zone" &&
       v.tool !== "road" &&
@@ -215,7 +211,6 @@ export class App {
       s = v.game.s
     if (
       v.tool &&
-      v.tool !== "reforest" &&
       v.tool !== "crop" &&
       v.tool !== "zone" &&
       v.tool !== "road" &&
@@ -452,8 +447,8 @@ export class App {
         const slot = this.entries[n || 0]
         if (!v.menu && !(await this.auto())) return
         try {
-          this.start(decode(slot.state), slot.state.version === 5 ? slot.id : "")
-          if (slot.state.version !== 5) this.toast(es.migrated)
+          this.start(decode(slot.state), slot.state.version === 6 ? slot.id : "")
+          if (slot.state.version !== 6) this.toast(es.migrated)
         } catch {
           this.toast(es.invalid)
         }
@@ -495,13 +490,15 @@ export class App {
       case "follow":
         v.follow = v.follow === n ? 0 : n
         break
+      case "tree":
       case "person": {
-        const p = s.people.find((t) => t.id === n)
+        const p = personById(s, n)
         if (p) {
           this.clear()
-          v.center(p)
+          if (!("died" in p) && a === "person") v.center(p)
           v.active = n
-          this.pane = "object"
+          this.pane = a === "tree" ? "tree" : "object"
+          el("aside").scrollTop = 0
         }
         break
       }
@@ -542,12 +539,12 @@ export class App {
       case "crop":
       case "resize":
       case "zone":
-      case "reforest":
+
       case "redraw": {
         const plot = a === "resize" ? s.plots.find((t) => t.id === n) : undefined
         const z = a === "redraw" ? s.zones.find((t) => t.id === n) : undefined
         this.clear()
-        v.tool = a === "crop" || plot ? "crop" : a === "reforest" || z?.plant ? "reforest" : "zone"
+        v.tool = a === "crop" || plot ? "crop" : "zone"
         v.zoneId = z?.id ?? plot?.id ?? 0
         v.zoneMill = z?.mill ?? plot?.farm ?? n
         break
@@ -621,10 +618,18 @@ export class App {
       s = v.game.s
     if (v.menu) return
     const d = date(s.clock)
+    const adults = s.people.filter((p) => adult(p) && p.home).length,
+      children = s.people.filter((p) => !adult(p)).length
     html(
       "#inventory",
       counts(reserve(s), reports(v.game.world)) +
-        btn("people", `${s.people.length}/${housing(s)}`, "people", "", es.people),
+        btn(
+          "people",
+          `${s.people.length} · ${icon("hut")}${adults}/${housing(s)} · ${icon("child")}${children}`,
+          "people",
+          "",
+          `${es.people} · ${es.adults} · ${es.children}`,
+        ),
     )
     html(
       "#date",
@@ -643,7 +648,6 @@ export class App {
           action === v.tool ||
           (action === "build" &&
             !!v.tool &&
-            v.tool !== "reforest" &&
             v.tool !== "crop" &&
             v.tool !== "zone" &&
             v.tool !== "road" &&
@@ -655,23 +659,29 @@ export class App {
     const hint =
       v.tool === "crop"
         ? es.cultivate
-        : v.tool === "reforest"
-          ? es.plantTip
-          : v.tool === "zone"
-            ? es.zoneTip
-            : v.tool === "road" || v.tool === "erase"
-              ? `${es[v.tool]} · ${es.roadTip}`
-              : v.tool === "gather"
-                ? es.gatherTip
-                : v.tool
-                  ? `${es[v.tool]} · ${es.buildTip}`
-                  : !s.speed
-                    ? es.paused
-                    : ""
+        : v.tool === "zone"
+          ? s.sites.find((b) => b.id === v.zoneMill)?.kind === "quarry"
+            ? es.extractionTip
+            : es.zoneTip
+          : v.tool === "road" || v.tool === "erase"
+            ? `${es[v.tool]} · ${es.roadTip}`
+            : v.tool === "gather"
+              ? es.gatherTip
+              : v.tool
+                ? `${es[v.tool]} · ${es.buildTip}`
+                : !s.speed
+                  ? es.paused
+                  : ""
     const t = v.hover
-    const area = t && v.tool === "crop" && v.drag ? survey(v.game.world, v.drag, t, v.zoneId) : undefined
-    const value = v.showSoil && t && arable(v.game.world, t, v.zoneId) ? `${v.game.world.fertility(t)}%` : "—"
-    const summary = area ? ` · ${es.average} ${area.fertility}% · ${icon("food")} ${forecast(area)}` : ""
+    const area =
+      t && v.tool === "crop" && v.drag
+        ? survey(v.game.world, v.drag, t, v.zoneId ? v.zoneMill : 0)
+        : undefined
+    const value =
+      v.showSoil && t && arable(v.game.world, t, v.zoneId ? v.zoneMill : 0)
+        ? `${v.game.world.fertility(t)}%`
+        : "—"
+    const summary = area ? ` · ${es.average} ${area.fertility}% · ${icon("food")} ${area.yieldTotal}` : ""
     el('[data-action="soil"]').classList.toggle("on", v.showSoil)
     html("#legend", v.showSoil ? `<span>${es.soil} · ${value}${summary}</span><div>0 <i></i> 100</div>` : "")
     html("#hint", hint + (v.tool ? small("close", "close", es.close) : ""))
